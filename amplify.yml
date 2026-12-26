@@ -7,7 +7,7 @@ frontend:
         - npx prisma generate
     build:
       commands:
-        - env | grep -E '^(DATABASE_URL|DIRECT_URL|AUTH_SECRET|APP_URL|NEXT_PUBLIC_|RAZORPAY_|S3_|AWS_S3_)' >> .env.production || true
+        - node -e "const fs=require('fs');const re=/^(DATABASE_URL|DIRECT_URL|AUTH_SECRET|APP_URL|NEXT_PUBLIC_|RAZORPAY_|S3_|AWS_S3_|SMTP_)/;const lines=Object.keys(process.env).filter(k=>re.test(k)).map(k=>k+'='+JSON.stringify(process.env[k]||''));fs.writeFileSync('.env.production',lines.join('\n')+'\n');"
         - npm run build
   artifacts:
     baseDirectory: .next
