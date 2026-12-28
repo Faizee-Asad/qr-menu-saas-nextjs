@@ -266,8 +266,40 @@
 .sortable-item-body { flex: 1; min-width: 0; }
 .sortable-title { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 
+.dash-mobile-pills {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0.55rem 0.9rem;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  -webkit-overflow-scrolling: touch;
+}
+.dash-mobile-pills::-webkit-scrollbar { display: none; }
+.dash-mobile-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.32rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--color-surface-warm);
+  color: var(--color-text-muted);
+}
+.dash-mobile-pill.is-active {
+  background: var(--color-primary);
+  color: #fff;
+}
+@media (min-width: 1024px) {
+  .dash-mobile-pills { display: none; }
+}
+
 .inline-pair-row { display: flex; align-items: center; gap: 0.5rem; }
-.inline-pair-row .price-input { max-width: 120px; }
+.inline-pair-row .form-control { min-width: 0; }
+.inline-pair-row .price-input { max-width: 110px; }
 
 .chips-wrap { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .chip-checkbox {
@@ -310,7 +342,7 @@
 .toggle-chip.is-soldout, .toggle-chip.is-hidden { background: var(--color-error-bg); border-color: #f3c4bc; color: var(--color-error-text); }
 
 /* Live Orders Board */
-.orders-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
+.orders-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 1rem; }
 .order-card { display: flex; flex-direction: column; gap: 0.75rem; border-top: 4px solid var(--color-primary); }
 .order-card.order-preparing { border-top-color: var(--color-accent); }
 .order-card.order-ready, .order-card.order-served { border-top-color: var(--color-basil); }
@@ -340,7 +372,7 @@
 }
 .qr-wifi-strip { margin-top: 0.75rem; font-size: 0.76rem; opacity: 0.8; }
 
-.tables-qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; }
+.tables-qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 1rem; }
 .table-qr-card { display: flex; flex-direction: column; gap: 0.7rem; text-align: center; }
 .table-qr-box { display: flex; justify-content: center; align-items: center; min-height: 150px; }
 

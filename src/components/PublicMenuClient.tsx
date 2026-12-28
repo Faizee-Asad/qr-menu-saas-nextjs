@@ -438,7 +438,7 @@ export function PublicMenuClient({
               <input
                 type="search"
                 className="menu-search-input"
-                placeholder="Search dishes, spices, pizzas..."
+                placeholder="Search dishes..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -500,13 +500,13 @@ export function PublicMenuClient({
                         <p className="item-card-desc">{useAltLang && item.descriptionAlt ? item.descriptionAlt : item.description}</p>
                       )}
                       <div className="item-card-footer">
-                        <div>
+                        <div className="item-card-price-wrap">
                           <span className="item-card-price">
                             {fmtPrice(item.variants.length > 0 ? Math.min(...item.variants.map((v) => v.price)) : item.price, restaurant.currencySymbol, restaurant.currencyPosition)}
                             {item.variants.length > 0 ? '+' : ''}
                           </span>
                           {(item.variants.length > 0 || item.addonGroups.length > 0) && (
-                            <span className="customizable-hint" style={{ marginLeft: 6 }}>Customizable</span>
+                            <span className="customizable-hint">Customizable</span>
                           )}
                         </div>
                         {restaurant.whatsappOrderEnabled && !item.isSoldout && (

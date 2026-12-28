@@ -121,6 +121,16 @@ export function DashboardShell({
             </div>
           </header>
           {announcement && <div className="dash-announcement"><strong>Notice:</strong> {announcement}</div>}
+          <nav className="dash-mobile-pills">
+            {NAV_ITEMS.map((item) => {
+              const active = item.href === '/app' ? pathname === '/app' : pathname.startsWith(item.href);
+              return (
+                <Link key={item.href} href={item.href} className={`dash-mobile-pill ${active ? 'is-active' : ''}`}>
+                  <span>{item.icon} {item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
           <main className="dash-content">
             <div className="dash-content-inner">{children}</div>
           </main>
