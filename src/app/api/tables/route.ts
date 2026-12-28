@@ -7,6 +7,7 @@ import { generateToken } from '@/lib/utils';
 
 const schema = z.object({
   prefix: z.string().trim().max(30).default('Table'),
+  tableType: z.enum(['table', 'family', 'parcel']).default('table'),
   count: z.number().int().min(1).max(100),
   startFrom: z.number().int().min(1).default(1),
 });
@@ -17,7 +18,7 @@ export async function GET() {
 
   const tables = await prisma.diningTable.findMany({
     where: { restaurantId: user.restaurantId },
-    orderBy: { id: 'asc' },
+    orderBy: [{ tableType: 'asc' }, { id: 'asc' }],
   });
   return NextResponse.json({ ok: true, tables });
 }
@@ -27,7 +28,7 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ ok: false, error: 'Unauthorized.' }, { status: 401 });
 
   const parsed = schema.safeParse(await req.json());
-  if (!parsed.success) return NextResponse.json({ ok: false, error: 'Invalid table generation request.' }, { status: 422 });
+  if (!parsed.success) return NextResponse.json({ ok: false, error: 'Invalid QR generation request.' }, { status: 422 });
 
   const currentCount = await prisma.diningTable.count({ where: { restaurantId: user.restaurantId } });
   const limitCheck = await checkTableLimit(user.restaurantId, currentCount + parsed.data.count);
@@ -41,6 +42,7 @@ export async function POST(req: NextRequest) {
         data: {
           restaurantId: user.restaurantId,
           label: `${parsed.data.prefix} ${parsed.data.startFrom + idx}`,
+          tableType: parsed.data.tableType,
           token: generateToken(8),
         },
       })

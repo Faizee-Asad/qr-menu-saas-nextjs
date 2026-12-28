@@ -16,7 +16,7 @@ export default async function QrPage() {
 
   const [restaurant, tables] = await Promise.all([
     prisma.restaurant.findUniqueOrThrow({ where: { id: user.restaurantId } }),
-    prisma.diningTable.findMany({ where: { restaurantId: user.restaurantId }, orderBy: { id: 'asc' } }),
+    prisma.diningTable.findMany({ where: { restaurantId: user.restaurantId }, orderBy: [{ tableType: 'asc' }, { id: 'asc' }] }),
   ]);
 
   return (
@@ -27,7 +27,7 @@ export default async function QrPage() {
       baseUrl={baseUrl}
       wifiName={restaurant.wifiName}
       wifiPass={restaurant.wifiPass}
-      initialTables={tables.map((t) => ({ id: t.id, label: t.label, token: t.token }))}
+      initialTables={tables.map((t) => ({ id: t.id, label: t.label, tableType: t.tableType, token: t.token }))}
     />
   );
 }

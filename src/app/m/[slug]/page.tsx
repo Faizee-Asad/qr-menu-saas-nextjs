@@ -13,10 +13,10 @@ export default async function PublicMenuPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ t?: string }>;
+  searchParams: Promise<{ t?: string; mode?: string }>;
 }) {
   const { slug } = await params;
-  const { t } = await searchParams;
+  const { t, mode } = await searchParams;
 
   const restaurant = await prisma.restaurant.findUnique({ where: { slug: slug.toLowerCase() } });
   if (!restaurant) notFound();
@@ -39,6 +39,8 @@ export default async function PublicMenuPage({
 
   let tableId: number | null = null;
   let tableLabel = '';
+  let initialOrderMode: 'dine_in' | 'takeaway' | 'delivery' =
+    mode === 'takeaway' || mode === 'parcel' ? 'takeaway' : mode === 'delivery' ? 'delivery' : 'dine_in';
   if (t) {
     const table = await prisma.diningTable.findFirst({
       where: { restaurantId: restaurant.id, OR: [{ token: t }, { label: t }] },
@@ -46,6 +48,9 @@ export default async function PublicMenuPage({
     if (table) {
       tableId = table.id;
       tableLabel = table.label;
+      if (table.tableType === 'parcel') {
+        initialOrderMode = 'takeaway';
+      }
     } else {
       tableLabel = t.slice(0, 30);
     }
@@ -149,6 +154,7 @@ export default async function PublicMenuPage({
       categories={categories}
       tableId={tableId}
       tableLabel={tableLabel}
+      initialOrderMode={initialOrderMode}
       showLangSwitch={showLangSwitch}
       removeBranding={Boolean(plan.features.remove_branding)}
     />

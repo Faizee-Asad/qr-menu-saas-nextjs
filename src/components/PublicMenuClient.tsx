@@ -46,6 +46,7 @@ export function PublicMenuClient({
   categories,
   tableId = null,
   tableLabel = '',
+  initialOrderMode = 'dine_in',
   showLangSwitch = false,
   removeBranding = false,
 }: {
@@ -53,6 +54,7 @@ export function PublicMenuClient({
   categories: PublicMenuCategory[];
   tableId?: number | null;
   tableLabel?: string;
+  initialOrderMode?: 'dine_in' | 'takeaway' | 'delivery';
   showLangSwitch?: boolean;
   removeBranding?: boolean;
 }) {
@@ -71,7 +73,7 @@ export function PublicMenuClient({
 
   const [cart, setCart] = useState<CartLine[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
-  const [orderMode, setOrderMode] = useState<'dine_in' | 'takeaway' | 'delivery'>('dine_in');
+  const [orderMode, setOrderMode] = useState<'dine_in' | 'takeaway' | 'delivery'>(initialOrderMode);
   const [guestName, setGuestName] = useState('');
   const [guestPhone, setGuestPhone] = useState('');
   const [guestAddress, setGuestAddress] = useState('');
