@@ -15,6 +15,27 @@ interface CartLine {
   qty: number;
 }
 
+function normalizeExternalUrl(raw: string): string {
+  const s = raw.trim();
+  if (/^https?:\/\//i.test(s)) return s;
+  return `https://${s}`;
+}
+
+function getInitials(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() || '')
+    .join('') || 'MQ';
+}
+
+function foodEmoji(foodType: 'veg' | 'nonveg' | 'egg'): string {
+  if (foodType === 'nonveg') return '🍖';
+  if (foodType === 'egg') return '🍳';
+  return '🥗';
+}
+
 function fmtPrice(amount: number, symbol: string, pos: 'before' | 'after') {
   const num = Number.isInteger(amount) ? String(amount) : amount.toFixed(2);
   return pos === 'after' ? `${num}${symbol}` : `${symbol}${num}`;
@@ -82,7 +103,14 @@ export function PublicMenuClient({
     }
   }, [restaurant.id, tableId]);
 
+  const totalItemsCount = useMemo(
+    () => categories.reduce((sum, c) => sum + c.items.length, 0),
+    [categories]
+  );
+
   const featuredItems = useMemo(() => {
+    // Avoid showing a duplicate "Chef's Picks" strip when a menu only has 1-2 items
+    if (totalItemsCount < 3) return [];
     const out: PublicMenuItem[] = [];
     for (const c of categories) {
       for (const it of c.items) {
@@ -92,7 +120,21 @@ export function PublicMenuClient({
       }
     }
     return out.slice(0, 8);
-  }, [categories]);
+  }, [categories, totalItemsCount]);
+
+  const itemQtyInCart = (itemId: number) =>
+    cart.filter((l) => l.itemId === itemId).reduce((s, l) => s + l.qty, 0);
+
+  const decrementSimpleItem = (e: React.MouseEvent, item: PublicMenuItem) => {
+    e.stopPropagation();
+    const key = `${item.id}||`;
+    const exists = cart.find((l) => l.key === key);
+    if (exists) {
+      updateCartQty(key, -1);
+    } else {
+      setCartOpen(true);
+    }
+  };
 
   const filteredCategories = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -350,31 +392,30 @@ export function PublicMenuClient({
 
   return (
     <div
-      className={`theme-${restaurant.theme || 'classic'} ${cartCount > 0 ? 'has-floating-cart' : ''}`}
+      className={`menu-page-root theme-${restaurant.theme || 'classic'} ${cartCount > 0 ? 'has-floating-cart' : ''}`}
       style={
         {
           '--menu-primary': restaurant.primaryColor || '#C83E2B',
           '--menu-font': restaurant.font ? `'${restaurant.font}', sans-serif` : `'Plus Jakarta Sans', sans-serif`,
-          minHeight: '100vh',
-          background: 'var(--menu-bg)',
-          color: 'var(--menu-text)',
-          display: 'flex',
-          flexDirection: 'column',
         } as React.CSSProperties
       }
     >
       {restaurant.promoBanner && <div className="menu-promo-bar">{restaurant.promoBanner}</div>}
 
       <header className="menu-hero">
-        {restaurant.coverImage && (
-          <div className="menu-cover">
+        <div className="menu-cover">
+          {restaurant.coverImage && (
             <img src={restaurant.coverImage} alt={restaurant.name} className="menu-cover-img" />
-            <div className="menu-cover-scrim" />
-          </div>
-        )}
+          )}
+          <div className="menu-cover-scrim" />
+        </div>
         <div className="menu-container menu-header-card">
           <div className="menu-identity">
-            {restaurant.logo && <img src={restaurant.logo} alt={restaurant.name} className="menu-logo" />}
+            {restaurant.logo ? (
+              <img src={restaurant.logo} alt={restaurant.name} className="menu-logo" />
+            ) : (
+              <div className="menu-logo-fallback" aria-hidden="true">{getInitials(restaurant.name)}</div>
+            )}
             <div className="menu-title-block">
               <div className="menu-title-top">
                 <h1>{restaurant.name}</h1>
@@ -426,9 +467,12 @@ export function PublicMenuClient({
                   {restaurant.wifiPass && <button type="button" className="copy-wifi-btn" onClick={copyWifi}>Copy</button>}
                 </div>
               )}
-              {(restaurant.taxLabel || restaurant.serviceChargeNote) && (
-                <div className="info-notes">{[restaurant.taxLabel, restaurant.serviceChargeNote].filter(Boolean).join(' · ')}</div>
-              )}
+              {(() => {
+                const notes = [restaurant.taxLabel, restaurant.serviceChargeNote]
+                  .map((v) => (v || '').trim())
+                  .filter((v) => v !== '' && v !== '0');
+                return notes.length > 0 ? <div className="info-notes">{notes.join(' · ')}</div> : null;
+              })()}
             </div>
           )}
         </div>
@@ -489,44 +533,57 @@ export function PublicMenuClient({
                 <h2>{useAltLang && cat.nameAlt ? cat.nameAlt : cat.name}</h2>
                 <span className="cat-count">{cat.items.length}</span>
               </div>
-              <div className="menu-items-grid">
-                {cat.items.map((item) => (
-                  <article key={item.id} className={`menu-item-card ${item.isSoldout ? 'is-soldout' : ''}`} onClick={() => openItem(item)}>
-                    <div className="item-card-body">
-                      <div className="item-badges-row">
-                        <span className={`diet-dot diet-${item.foodType}`} />
-                        {item.isSoldout && <span className="tag-pill tag-soldout">Sold Out</span>}
-                        {item.tags.map((tag) => <span key={tag} className="tag-pill">{tag}</span>)}
-                        {item.spiceLevel !== 'none' && <span className="spice-pill">🌶 {item.spiceLevel}</span>}
-                      </div>
-                      <h3 className="item-card-title">{useAltLang && item.nameAlt ? item.nameAlt : item.name}</h3>
-                      {(item.description || item.descriptionAlt) && (
-                        <p className="item-card-desc">{useAltLang && item.descriptionAlt ? item.descriptionAlt : item.description}</p>
-                      )}
-                      <div className="item-card-footer">
-                        <div className="item-card-price-wrap">
-                          <span className="item-card-price">
-                            {fmtPrice(item.variants.length > 0 ? Math.min(...item.variants.map((v) => v.price)) : item.price, restaurant.currencySymbol, restaurant.currencyPosition)}
-                            {item.variants.length > 0 ? '+' : ''}
-                          </span>
-                          {(item.variants.length > 0 || item.addonGroups.length > 0) && (
-                            <span className="customizable-hint">Customizable</span>
+              <div className={`menu-items-grid ${cat.items.length === 1 ? 'is-single' : ''}`}>
+                {cat.items.map((item) => {
+                  const qty = itemQtyInCart(item.id);
+                  return (
+                    <article key={item.id} className={`menu-item-card ${item.isSoldout ? 'is-soldout' : ''}`} onClick={() => openItem(item)}>
+                      <div className="item-card-body">
+                        <div className="item-badges-row">
+                          <span className={`diet-dot diet-${item.foodType}`} />
+                          {item.isSoldout && <span className="tag-pill tag-soldout">Sold Out</span>}
+                          {item.tags.map((tag) => <span key={tag} className="tag-pill">{tag}</span>)}
+                          {item.spiceLevel !== 'none' && <span className="spice-pill">🌶 {item.spiceLevel}</span>}
+                        </div>
+                        <h3 className="item-card-title">{useAltLang && item.nameAlt ? item.nameAlt : item.name}</h3>
+                        {(item.description || item.descriptionAlt) && (
+                          <p className="item-card-desc">{useAltLang && item.descriptionAlt ? item.descriptionAlt : item.description}</p>
+                        )}
+                        <div className="item-card-footer">
+                          <div className="item-card-price-wrap">
+                            <span className="item-card-price">
+                              {fmtPrice(item.variants.length > 0 ? Math.min(...item.variants.map((v) => v.price)) : item.price, restaurant.currencySymbol, restaurant.currencyPosition)}
+                              {item.variants.length > 0 ? '+' : ''}
+                            </span>
+                            {(item.variants.length > 0 || item.addonGroups.length > 0) && (
+                              <span className="customizable-hint">Customizable</span>
+                            )}
+                          </div>
+                          {restaurant.whatsappOrderEnabled && !item.isSoldout && (
+                            qty > 0 ? (
+                              <div className="card-qty-pill" onClick={(e) => e.stopPropagation()}>
+                                <button type="button" onClick={(e) => decrementSimpleItem(e, item)}>−</button>
+                                <span>{qty}</span>
+                                <button type="button" onClick={(e) => quickAdd(e, item)}>+</button>
+                              </div>
+                            ) : (
+                              <button type="button" className="quick-add-btn" onClick={(e) => quickAdd(e, item)}>
+                                + ADD
+                              </button>
+                            )
                           )}
                         </div>
-                        {restaurant.whatsappOrderEnabled && !item.isSoldout && (
-                          <button type="button" className="quick-add-btn" onClick={(e) => quickAdd(e, item)}>
-                            + ADD
-                          </button>
+                      </div>
+                      <div className="item-card-media">
+                        {item.image ? (
+                          <img src={item.image} alt={item.name} className="item-card-img" />
+                        ) : (
+                          <div className="item-card-placeholder" aria-hidden="true">{foodEmoji(item.foodType)}</div>
                         )}
                       </div>
-                    </div>
-                    {item.image && (
-                      <div className="item-card-media">
-                        <img src={item.image} alt={item.name} className="item-card-img" />
-                      </div>
-                    )}
-                  </article>
-                ))}
+                    </article>
+                  );
+                })}
               </div>
             </section>
           ))
@@ -537,7 +594,7 @@ export function PublicMenuClient({
         <div className="menu-container">
           {restaurant.address && <p style={{ margin: 0 }}>{restaurant.address}</p>}
           <div className="footer-links-row">
-            {restaurant.mapsUrl && <a href={restaurant.mapsUrl} target="_blank" rel="noreferrer" className="footer-pill">Directions</a>}
+            {restaurant.mapsUrl && <a href={normalizeExternalUrl(restaurant.mapsUrl)} target="_blank" rel="noreferrer" className="footer-pill">Directions</a>}
             {restaurant.phone && <a href={`tel:${restaurant.phone}`} className="footer-pill">Call Restaurant</a>}
             <button type="button" className="footer-pill" onClick={() => setReviewOpen(true)}>⭐ Rate Your Visit</button>
           </div>
@@ -549,7 +606,7 @@ export function PublicMenuClient({
 
       {/* Item Detail Sheet */}
       {activeItem && (
-        <div className="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && setActiveItem(null)}>
+        <div className="sheet-backdrop" role="dialog" aria-modal="true" onClick={(e) => e.target === e.currentTarget && setActiveItem(null)}>
           <div className="item-sheet">
             <div className="sheet-handle" />
             <button type="button" className="sheet-close" onClick={() => setActiveItem(null)}>×</button>
@@ -558,6 +615,7 @@ export function PublicMenuClient({
               <span className={`diet-dot diet-${activeItem.foodType}`} />
               {activeItem.isSoldout && <span className="tag-pill tag-soldout">Sold Out</span>}
               {activeItem.tags.map((t) => <span key={t} className="tag-pill">{t}</span>)}
+              {activeItem.spiceLevel !== 'none' && <span className="spice-pill">🌶 {activeItem.spiceLevel}</span>}
             </div>
             <h3 className="sheet-title">{useAltLang && activeItem.nameAlt ? activeItem.nameAlt : activeItem.name}</h3>
             {(activeItem.description || activeItem.descriptionAlt) && (
@@ -622,7 +680,7 @@ export function PublicMenuClient({
 
       {/* Cart Checkout Sheet */}
       {cartOpen && (
-        <div className="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && setCartOpen(false)}>
+        <div className="sheet-backdrop" role="dialog" aria-modal="true" onClick={(e) => e.target === e.currentTarget && setCartOpen(false)}>
           <div className="item-sheet">
             <div className="sheet-handle" />
             <button type="button" className="sheet-close" onClick={() => setCartOpen(false)}>×</button>
