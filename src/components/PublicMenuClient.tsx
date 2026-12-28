@@ -59,6 +59,7 @@ export function PublicMenuClient({
   const [search, setSearch] = useState('');
   const [vegOnly, setVegOnly] = useState(false);
   const [useAltLang, setUseAltLang] = useState(false);
+  const [activeCatId, setActiveCatId] = useState<number>(categories[0]?.id ?? 0);
   const [infoOpen, setInfoOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [serviceBusy, setServiceBusy] = useState('');
@@ -496,11 +497,19 @@ export function PublicMenuClient({
             </button>
           </div>
           <div className="cat-tabs-scroll">
-            {filteredCategories.map((cat, idx) => (
-              <a key={cat.id} href={`#cat-${cat.id}`} className={`cat-tab ${idx === 0 ? 'is-active' : ''}`}>
-                {useAltLang && cat.nameAlt ? cat.nameAlt : cat.name}
-              </a>
-            ))}
+            {filteredCategories.map((cat, idx) => {
+              const isActive = activeCatId ? activeCatId === cat.id : idx === 0;
+              return (
+                <a
+                  key={cat.id}
+                  href={`#cat-${cat.id}`}
+                  className={`cat-tab ${isActive ? 'is-active' : ''}`}
+                  onClick={() => setActiveCatId(cat.id)}
+                >
+                  {useAltLang && cat.nameAlt ? cat.nameAlt : cat.name}
+                </a>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -751,7 +760,7 @@ export function PublicMenuClient({
 
       {/* Rating Modal */}
       {reviewOpen && (
-        <div className="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && setReviewOpen(false)}>
+        <div className="sheet-backdrop" role="dialog" aria-modal="true" onClick={(e) => e.target === e.currentTarget && setReviewOpen(false)}>
           <div className="item-sheet">
             <div className="sheet-handle" />
             <button type="button" className="sheet-close" onClick={() => setReviewOpen(false)}>×</button>
