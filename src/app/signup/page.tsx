@@ -7,14 +7,7 @@ import { SiteHeader } from '@/components/SiteHeader';
 
 export default function SignupPage() {
   const router = useRouter();
-  const [form, setForm] = useState({
-    name: '',
-    email: '',
-    phone: '',
-    password: '',
-    restaurantName: '',
-    slug: '',
-  });
+  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', restaurantName: '', slug: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -47,12 +40,21 @@ export default function SignupPage() {
   return (
     <>
       <SiteHeader />
-      <main className="main-content">
-        <section className="auth-section container">
-          <div className="card auth-card" style={{ maxWidth: 500 }}>
+      <div className="auth-split-wrap">
+        <div className="auth-visual-panel">
+          <h2>Launch your digital menu in 10 minutes.</h2>
+          <p>Free 14-day trial with photo menus, live order board, waiter alerts, coupons, and branded QR standees.</p>
+          <div className="auth-visual-stats">
+            <div><strong>14 days</strong><span>Free trial</span></div>
+            <div><strong>No card</strong><span>Required</span></div>
+            <div><strong>Instant</strong><span>QR standees</span></div>
+          </div>
+        </div>
+        <div className="auth-form-panel">
+          <div className="card auth-card" style={{ maxWidth: 490 }}>
             <div className="auth-header">
-              <h1>Create your restaurant menu</h1>
-              <p>Start your 14-day free trial — no credit card needed.</p>
+              <h1>Create your menu</h1>
+              <p>Start your 14-day free trial — no credit card required.</p>
             </div>
             {error && <div className="alert alert-error" style={{ marginBottom: '1rem' }}>{error}</div>}
             <form onSubmit={onSubmit} className="form-stack">
@@ -62,25 +64,13 @@ export default function SignupPage() {
               </div>
               <div className="form-group">
                 <label htmlFor="restaurantName">Restaurant / Café name</label>
-                <input
-                  id="restaurantName"
-                  className="form-control"
-                  value={form.restaurantName}
-                  onChange={(e) => update('restaurantName', e.target.value)}
-                  required
-                />
+                <input id="restaurantName" className="form-control" value={form.restaurantName} onChange={(e) => update('restaurantName', e.target.value)} required />
               </div>
               <div className="form-group">
                 <label htmlFor="slug">Menu URL slug (optional)</label>
                 <div className="input-prefix-wrap">
                   <span className="input-prefix">/m/</span>
-                  <input
-                    id="slug"
-                    className="form-control"
-                    placeholder="spice-garden"
-                    value={form.slug}
-                    onChange={(e) => update('slug', e.target.value)}
-                  />
+                  <input id="slug" className="form-control" placeholder="spice-garden" value={form.slug} onChange={(e) => update('slug', e.target.value)} />
                 </div>
               </div>
               <div className="form-group">
@@ -93,15 +83,7 @@ export default function SignupPage() {
               </div>
               <div className="form-group">
                 <label htmlFor="password">Password (min 8 chars)</label>
-                <input
-                  id="password"
-                  type="password"
-                  minLength={8}
-                  className="form-control"
-                  value={form.password}
-                  onChange={(e) => update('password', e.target.value)}
-                  required
-                />
+                <input id="password" type="password" minLength={8} className="form-control" value={form.password} onChange={(e) => update('password', e.target.value)} required />
               </div>
               <button type="submit" className="btn btn-primary btn-block" disabled={loading}>
                 {loading ? 'Creating your menu...' : 'Start Free Trial →'}
@@ -111,8 +93,8 @@ export default function SignupPage() {
               Already have an account? <Link href="/login">Sign in</Link>
             </p>
           </div>
-        </section>
-      </main>
+        </div>
+      </div>
     </>
   );
 }

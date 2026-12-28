@@ -37,6 +37,8 @@ export default async function SettingsPage() {
           whatsappOrderEnabled: r.whatsappOrderEnabled,
           callWaiterEnabled: r.callWaiterEnabled,
           noindexEnabled: r.noindexEnabled,
+          promoBanner: r.promoBanner || '',
+          gstPercent: Number(r.gstPercent),
           defaultLang: r.defaultLang,
         }}
       />

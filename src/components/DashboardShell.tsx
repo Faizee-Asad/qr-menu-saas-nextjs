@@ -13,14 +13,20 @@ interface ShellProps {
   userEmail: string;
   announcement?: string;
   impersonating?: boolean;
+  openOrdersCount?: number;
+  openAlertsCount?: number;
 }
 
 const NAV_ITEMS = [
   { href: '/app', label: 'Overview', icon: '📊' },
+  { href: '/app/orders', label: 'Live Orders', icon: '🍳', badgeKey: 'orders' as const },
+  { href: '/app/alerts', label: 'Table Alerts', icon: '🔔', badgeKey: 'alerts' as const },
   { href: '/app/categories', label: 'Categories', icon: '📁' },
   { href: '/app/items', label: 'Menu Items', icon: '🍽️' },
   { href: '/app/addons', label: 'Add-ons', icon: '➕' },
-  { href: '/app/qr', label: 'QR & Tables', icon: '📱' },
+  { href: '/app/coupons', label: 'Coupons', icon: '🎟️' },
+  { href: '/app/reviews', label: 'Reviews', icon: '⭐' },
+  { href: '/app/qr', label: 'QR Standees', icon: '📱' },
   { href: '/app/design', label: 'Theme & Design', icon: '🎨' },
   { href: '/app/analytics', label: 'Analytics', icon: '📈' },
   { href: '/app/billing', label: 'Billing & Plan', icon: '💳' },
@@ -37,6 +43,8 @@ export function DashboardShell({
   userEmail,
   announcement,
   impersonating = false,
+  openOrdersCount = 0,
+  openAlertsCount = 0,
 }: ShellProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -54,14 +62,20 @@ export function DashboardShell({
     router.refresh();
   };
 
+  const badgeCount = (key?: 'orders' | 'alerts') => {
+    if (key === 'orders') return openOrdersCount;
+    if (key === 'alerts') return openAlertsCount;
+    return 0;
+  };
+
   return (
     <div className="dash-body">
       <div className="dash-shell">
         <aside className="dash-sidebar">
           <div className="dash-brand">
             <Link href="/app" className="brand">
-              <span className="brand-mark">QR</span>
-              <span>MenuQR SaaS</span>
+              <span className="brand-mark">MQ</span>
+              <span>MenuQR</span>
             </Link>
           </div>
           <div className="dash-tenant-pill">
@@ -74,9 +88,11 @@ export function DashboardShell({
           <nav className="dash-nav">
             {NAV_ITEMS.map((item) => {
               const active = item.href === '/app' ? pathname === '/app' : pathname.startsWith(item.href);
+              const count = badgeCount(item.badgeKey);
               return (
                 <Link key={item.href} href={item.href} className={`dash-nav-link ${active ? 'is-active' : ''}`}>
                   <span>{item.icon} {item.label}</span>
+                  {count > 0 && <span className="status-pill status-new">{count}</span>}
                 </Link>
               );
             })}
@@ -86,41 +102,25 @@ export function DashboardShell({
               <strong>{userName}</strong>
               <span>{userEmail}</span>
             </div>
-            <button type="button" className="btn btn-outline btn-sm btn-block" onClick={logout}>
-              Log out
-            </button>
+            <button type="button" className="btn btn-outline btn-sm btn-block" onClick={logout}>Log out</button>
           </div>
         </aside>
 
         <div className="dash-main-wrap">
           <header className="dash-topbar">
             <div className="dash-topbar-left">
-              <Link href="/app" className="brand mobile-brand">
-                <span className="brand-mark">QR</span>
-              </Link>
+              <Link href="/app" className="brand mobile-brand"><span className="brand-mark">MQ</span></Link>
               <span className="desktop-page-title">{restaurantName}</span>
             </div>
             <div className="dash-topbar-actions">
               {impersonating && (
-                <button type="button" className="btn btn-accent btn-sm" onClick={stopImpersonate}>
-                  Return to Admin
-                </button>
+                <button type="button" className="btn btn-accent btn-sm" onClick={stopImpersonate}>Return to Admin</button>
               )}
-              <Link href={`/m/${restaurantSlug}`} target="_blank" className="btn btn-outline btn-sm">
-                View Live Menu ↗
-              </Link>
-              <button type="button" className="btn btn-outline btn-sm mobile-logout" onClick={logout}>
-                Exit
-              </button>
+              <Link href={`/m/${restaurantSlug}`} target="_blank" className="btn btn-outline btn-sm">Live Menu ↗</Link>
+              <button type="button" className="btn btn-outline btn-sm mobile-logout" onClick={logout}>Exit</button>
             </div>
           </header>
-
-          {announcement && (
-            <div className="dash-announcement">
-              <strong>Notice:</strong> {announcement}
-            </div>
-          )}
-
+          {announcement && <div className="dash-announcement"><strong>Notice:</strong> {announcement}</div>}
           <main className="dash-content">
             <div className="dash-content-inner">{children}</div>
           </main>
@@ -129,9 +129,10 @@ export function DashboardShell({
         <nav className="mobile-bottom-nav">
           {[
             { href: '/app', label: 'Home', icon: '📊' },
-            { href: '/app/items', label: 'Items', icon: '🍽️' },
+            { href: '/app/orders', label: 'Orders', icon: '🍳' },
+            { href: '/app/alerts', label: 'Alerts', icon: '🔔' },
+            { href: '/app/items', label: 'Menu', icon: '🍽️' },
             { href: '/app/qr', label: 'QR', icon: '📱' },
-            { href: '/app/settings', label: 'Settings', icon: '⚙️' },
           ].map((item) => {
             const active = item.href === '/app' ? pathname === '/app' : pathname.startsWith(item.href);
             return (

@@ -25,6 +25,8 @@ export default async function QrPage() {
       slug={restaurant.slug}
       primaryColor={restaurant.primaryColor}
       baseUrl={baseUrl}
+      wifiName={restaurant.wifiName}
+      wifiPass={restaurant.wifiPass}
       initialTables={tables.map((t) => ({ id: t.id, label: t.label, token: t.token }))}
     />
   );

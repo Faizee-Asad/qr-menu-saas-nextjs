@@ -5,8 +5,8 @@ export function SiteHeader({ isLoggedIn = false, isAdmin = false }: { isLoggedIn
     <header className="site-header">
       <div className="container header-inner">
         <Link href="/" className="brand">
-          <span className="brand-mark">QR</span>
-          <span>MenuQR SaaS</span>
+          <span className="brand-mark">MQ</span>
+          <span>MenuQR</span>
         </Link>
         <nav className="nav-links">
           <Link href="/demo" className="nav-link">
@@ -17,7 +17,7 @@ export function SiteHeader({ isLoggedIn = false, isAdmin = false }: { isLoggedIn
           </Link>
           {isLoggedIn ? (
             <Link href={isAdmin ? '/admin' : '/app'} className="btn btn-primary btn-sm">
-              Dashboard
+              Dashboard →
             </Link>
           ) : (
             <>
@@ -25,7 +25,7 @@ export function SiteHeader({ isLoggedIn = false, isAdmin = false }: { isLoggedIn
                 Log in
               </Link>
               <Link href="/signup" className="btn btn-primary btn-sm">
-                Start Free Trial
+                Start Free
               </Link>
             </>
           )}
@@ -38,12 +38,16 @@ export function SiteHeader({ isLoggedIn = false, isAdmin = false }: { isLoggedIn
 export function SiteFooter() {
   return (
     <footer className="site-footer">
-      <div className="container footer-inner" style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
-        <p>© {new Date().getFullYear()} MenuQR SaaS. Turn every table into a digital menu.</p>
-        <div style={{ display: 'flex', gap: '1rem' }}>
-          <Link href="/demo">Demo Menu</Link>
+      <div className="container footer-inner">
+        <div>
+          <strong style={{ color: '#fff', fontFamily: 'var(--font-display)', fontSize: '1.1rem' }}>MenuQR SaaS</strong>
+          <p style={{ margin: '0.25rem 0 0' }}>Warm digital QR menus, live orders &amp; table hospitality for modern restaurants.</p>
+        </div>
+        <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap' }}>
+          <Link href="/demo">Live Demo</Link>
           <Link href="/pricing">Pricing</Link>
           <Link href="/login">Login</Link>
+          <Link href="/signup">Start Free Trial</Link>
         </div>
       </div>
     </footer>

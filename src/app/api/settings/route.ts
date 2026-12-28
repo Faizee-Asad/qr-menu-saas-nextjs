@@ -23,6 +23,8 @@ const schema = z.object({
   whatsappOrderEnabled: z.boolean().default(true),
   callWaiterEnabled: z.boolean().default(true),
   noindexEnabled: z.boolean().default(false),
+  promoBanner: z.string().trim().max(255).nullable().optional(),
+  gstPercent: z.number().min(0).max(50).optional(),
   defaultLang: z.string().max(10).default('en'),
 });
 
@@ -62,6 +64,8 @@ export async function POST(req: NextRequest) {
       whatsappOrderEnabled: parsed.data.whatsappOrderEnabled,
       callWaiterEnabled: parsed.data.callWaiterEnabled,
       noindexEnabled: parsed.data.noindexEnabled,
+      promoBanner: parsed.data.promoBanner !== undefined ? parsed.data.promoBanner || null : undefined,
+      gstPercent: parsed.data.gstPercent !== undefined ? parsed.data.gstPercent : undefined,
       defaultLang: parsed.data.defaultLang,
     },
   });

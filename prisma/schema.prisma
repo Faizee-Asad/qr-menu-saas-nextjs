@@ -78,6 +78,36 @@ enum DeviceType {
   other
 }
 
+enum OrderMode {
+  dine_in
+  takeaway
+  delivery
+}
+
+enum OrderStatus {
+  new
+  preparing
+  ready
+  served
+  cancelled
+}
+
+enum ServiceRequestType {
+  waiter
+  water
+  bill
+}
+
+enum ServiceRequestStatus {
+  open
+  resolved
+}
+
+enum DiscountType {
+  percent
+  flat
+}
+
 model User {
   id              Int        @id @default(autoincrement())
   restaurantId    Int?       @map("restaurant_id")
@@ -129,21 +159,27 @@ model Restaurant {
   callWaiterEnabled    Boolean          @default(true) @map("call_waiter_enabled")
   defaultLang          String           @default("en") @map("default_lang") @db.VarChar(10)
   noindexEnabled       Boolean          @default(false) @map("noindex_enabled")
+  promoBanner          String?          @map("promo_banner") @db.VarChar(255)
+  gstPercent           Decimal          @default(5.00) @map("gst_percent") @db.Decimal(5, 2)
   status               RestaurantStatus @default(trial)
   trialEndsAt          DateTime?        @map("trial_ends_at")
   createdAt            DateTime         @default(now()) @map("created_at")
   updatedAt            DateTime         @updatedAt @map("updated_at")
 
-  owner         User           @relation("OwnerRestaurants", fields: [ownerId], references: [id], onDelete: Cascade)
-  members       User[]         @relation("RestaurantMembers")
-  subscriptions Subscription[]
-  payments      Payment[]
-  categories    Category[]
-  items         Item[]
-  addonGroups   AddonGroup[]
-  tables        DiningTable[]
-  scanLogs      ScanLog[]
-  auditLogs     AuditLog[]
+  owner           User             @relation("OwnerRestaurants", fields: [ownerId], references: [id], onDelete: Cascade)
+  members         User[]           @relation("RestaurantMembers")
+  subscriptions   Subscription[]
+  payments        Payment[]
+  categories      Category[]
+  items           Item[]
+  addonGroups     AddonGroup[]
+  tables          DiningTable[]
+  scanLogs        ScanLog[]
+  auditLogs       AuditLog[]
+  orders          Order[]
+  serviceRequests ServiceRequest[]
+  coupons         Coupon[]
+  reviews         Review[]
 
   @@index([ownerId])
   @@index([status])
@@ -415,4 +451,100 @@ model RateLimit {
   @@unique([rateKey, ip])
   @@index([windowStart])
   @@map("rate_limits")
+}
+
+model Order {
+  id              Int         @id @default(autoincrement())
+  orderNo         String      @map("order_no") @db.VarChar(32)
+  restaurantId    Int         @map("restaurant_id")
+  tableId         Int?        @map("table_id")
+  tableLabel      String?     @map("table_label") @db.VarChar(60)
+  guestName       String?     @map("guest_name") @db.VarChar(100)
+  guestPhone      String?     @map("guest_phone") @db.VarChar(30)
+  guestAddress    String?     @map("guest_address") @db.Text
+  pickupTime      String?     @map("pickup_time") @db.VarChar(40)
+  note            String?     @db.Text
+  mode            OrderMode   @default(dine_in)
+  status          OrderStatus @default(new)
+  couponCode      String?     @map("coupon_code") @db.VarChar(40)
+  subtotal        Decimal     @default(0.00) @db.Decimal(10, 2)
+  discount        Decimal     @default(0.00) @db.Decimal(10, 2)
+  tax             Decimal     @default(0.00) @db.Decimal(10, 2)
+  total           Decimal     @default(0.00) @db.Decimal(10, 2)
+  sentViaWhatsapp Boolean     @default(false) @map("sent_via_whatsapp")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  restaurant Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  items      OrderItem[]
+
+  @@index([restaurantId, status, createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id           Int     @id @default(autoincrement())
+  orderId      Int     @map("order_id")
+  itemId       Int?    @map("item_id")
+  name         String  @db.VarChar(160)
+  variantLabel String? @map("variant_label") @db.VarChar(80)
+  addonsText   String? @map("addons_text") @db.Text
+  unitPrice    Decimal @map("unit_price") @db.Decimal(10, 2)
+  qty          Int     @default(1)
+  lineTotal    Decimal @map("line_total") @db.Decimal(10, 2)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+model ServiceRequest {
+  id           Int                  @id @default(autoincrement())
+  restaurantId Int                  @map("restaurant_id")
+  tableId      Int?                 @map("table_id")
+  tableLabel   String?              @map("table_label") @db.VarChar(60)
+  type         ServiceRequestType   @default(waiter)
+  status       ServiceRequestStatus @default(open)
+  note         String?              @db.VarChar(255)
+  createdAt    DateTime             @default(now()) @map("created_at")
+  updatedAt    DateTime             @updatedAt @map("updated_at")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, status, createdAt])
+  @@map("service_requests")
+}
+
+model Coupon {
+  id           Int          @id @default(autoincrement())
+  restaurantId Int          @map("restaurant_id")
+  code         String       @db.VarChar(40)
+  discountType DiscountType @default(percent) @map("discount_type")
+  value        Decimal      @db.Decimal(10, 2)
+  minOrder     Decimal      @default(0.00) @map("min_order") @db.Decimal(10, 2)
+  isActive     Boolean      @default(true) @map("is_active")
+  expiresAt    DateTime?    @map("expires_at")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, code])
+  @@index([restaurantId, isActive])
+  @@map("coupons")
+}
+
+model Review {
+  id           Int      @id @default(autoincrement())
+  restaurantId Int      @map("restaurant_id")
+  guestName    String?  @map("guest_name") @db.VarChar(80)
+  rating       Int      @default(5)
+  comment      String?  @db.Text
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, createdAt])
+  @@map("reviews")
 }

@@ -51,25 +51,32 @@ export default async function PublicMenuPage({
     }
   }
 
-  const plan = await getCurrentPlan(restaurant.id);
-  const rawCats = await prisma.category.findMany({
-    where: { restaurantId: restaurant.id, isActive: true },
-    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
-    include: {
-      items: {
-        where: { isActive: true },
-        orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
-        include: {
-          variants: { orderBy: { sortOrder: 'asc' } },
-          addonGroups: {
-            include: {
-              group: { include: { addons: { orderBy: { id: 'asc' } } } },
+  const [plan, rawCats, reviewAgg] = await Promise.all([
+    getCurrentPlan(restaurant.id),
+    prisma.category.findMany({
+      where: { restaurantId: restaurant.id, isActive: true },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+      include: {
+        items: {
+          where: { isActive: true },
+          orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+          include: {
+            variants: { orderBy: { sortOrder: 'asc' } },
+            addonGroups: {
+              include: {
+                group: { include: { addons: { orderBy: { id: 'asc' } } } },
+              },
             },
           },
         },
       },
-    },
-  });
+    }),
+    prisma.review.aggregate({
+      where: { restaurantId: restaurant.id },
+      _avg: { rating: true },
+      _count: { rating: true },
+    }),
+  ]);
 
   const categories: PublicMenuCategory[] = rawCats
     .filter((c) => isCategoryVisibleNow(c.availableFrom, c.availableTo) && c.items.length > 0)
@@ -130,6 +137,10 @@ export default async function PublicMenuPage({
     callWaiterEnabled: restaurant.callWaiterEnabled,
     defaultLang: restaurant.defaultLang,
     noindexEnabled: restaurant.noindexEnabled,
+    promoBanner: restaurant.promoBanner,
+    gstPercent: Number(restaurant.gstPercent),
+    avgRating: reviewAgg._avg.rating,
+    reviewCount: reviewAgg._count.rating,
   };
 
   return (

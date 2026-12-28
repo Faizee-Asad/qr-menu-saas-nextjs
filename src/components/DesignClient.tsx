@@ -20,7 +20,7 @@ export function DesignClient({
   initialFont: string;
 }) {
   const [theme, setTheme] = useState(initialTheme || 'classic');
-  const [primaryColor, setPrimaryColor] = useState(initialColor || '#0F5C4D');
+  const [primaryColor, setPrimaryColor] = useState(initialColor || '#C83E2B');
   const [font, setFont] = useState(initialFont || 'Inter');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -71,10 +71,10 @@ export function DesignClient({
           <div className="form-group">
             <label>Font Family</label>
             <select className="form-control" value={font} onChange={(e) => setFont(e.target.value)}>
-              <option value="Inter">Inter (Modern Sans)</option>
-              <option value="Poppins">Poppins (Friendly Geometric)</option>
+              <option value="Plus Jakarta Sans">Plus Jakarta Sans (Modern Hospitality)</option>
+              <option value="Fraunces">Fraunces (Editorial Serif)</option>
+              <option value="Inter">Inter (Clean Sans)</option>
               <option value="Georgia">Georgia (Classic Serif)</option>
-              <option value="Roboto">Roboto (Clean Neutral)</option>
             </select>
           </div>
         </div>

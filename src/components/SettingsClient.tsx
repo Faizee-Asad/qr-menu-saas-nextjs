@@ -22,6 +22,8 @@ interface SettingsData {
   whatsappOrderEnabled: boolean;
   callWaiterEnabled: boolean;
   noindexEnabled: boolean;
+  promoBanner: string;
+  gstPercent: number;
   defaultLang: string;
 }
 
@@ -174,6 +176,16 @@ export function SettingsClient({ initial }: { initial: SettingsData }) {
             <input type="checkbox" checked={form.noindexEnabled} onChange={(e) => update('noindexEnabled', e.target.checked)} />
             <span><strong>Hide from Search Engines</strong> — Exclude menu from sitemap.xml.</span>
           </label>
+        </div>
+        <div className="form-grid-2">
+          <div className="form-group">
+            <label>Top Promo Banner (Optional)</label>
+            <input className="form-control" placeholder="✨ Use code FLAT10 for 10% off today!" value={form.promoBanner} onChange={(e) => update('promoBanner', e.target.value)} />
+          </div>
+          <div className="form-group">
+            <label>Cart GST %</label>
+            <input type="number" min={0} max={50} step="0.5" className="form-control" value={form.gstPercent} onChange={(e) => update('gstPercent', Number(e.target.value))} />
+          </div>
         </div>
         <div className="form-actions-bar">
           <button type="submit" className="btn btn-primary">Save Settings</button>

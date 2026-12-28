@@ -34,10 +34,10 @@ export function AdminShell({
   return (
     <div className="dash-body">
       <div className="dash-shell">
-        <aside className="dash-sidebar">
+        <aside className="dash-sidebar admin-sidebar">
           <div className="dash-brand">
             <Link href="/admin" className="brand">
-              <span className="brand-mark" style={{ background: '#111827' }}>SA</span>
+              <span className="brand-mark" style={{ background: '#e89a2c', color: '#1f1714' }}>SA</span>
               <span>Super Admin</span>
             </Link>
           </div>

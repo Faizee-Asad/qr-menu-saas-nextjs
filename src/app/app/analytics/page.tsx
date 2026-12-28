@@ -70,6 +70,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   const series = Array.from(dayMap.values());
   const topTables = Array.from(tableCounts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 10);
   const topItems = Array.from(itemCounts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const deviceEntries = Array.from(deviceCounts.entries()).sort((a, b) => b[1] - a[1]);
 
   return (
     <div className="settings-form">
@@ -130,6 +131,20 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
             </div>
           )}
         </div>
+      </div>
+
+      <div className="card">
+        <h2 style={{ marginTop: 0 }}>Device Breakdown</h2>
+        {deviceEntries.length === 0 ? <p className="muted-text">No device data yet.</p> : (
+          <div className="analytics-list">
+            {deviceEntries.map(([dev, cnt]) => (
+              <div key={dev} className="analytics-bar-row">
+                <div style={{ display: 'flex', justifyContent: 'space-between', textTransform: 'capitalize' }}><span>{dev}</span><strong>{cnt} ({Math.round((cnt / (totalScans || 1)) * 100)}%)</strong></div>
+                <div className="progress-track"><div className="progress-fill" style={{ width: `${Math.min(100, (cnt / (totalScans || 1)) * 100)}%` }} /></div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

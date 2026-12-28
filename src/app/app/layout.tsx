@@ -13,7 +13,11 @@ export default async function OwnerAppLayout({ children }: { children: React.Rea
   const restaurant = await prisma.restaurant.findUnique({ where: { id: user.restaurantId } });
   if (!restaurant) redirect('/login');
 
-  const announcement = await getSetting('announcement_banner', '');
+  const [announcement, openOrdersCount, openAlertsCount] = await Promise.all([
+    getSetting('announcement_banner', ''),
+    prisma.order.count({ where: { restaurantId: user.restaurantId, status: { in: ['new', 'preparing'] } } }).catch(() => 0),
+    prisma.serviceRequest.count({ where: { restaurantId: user.restaurantId, status: 'open' } }).catch(() => 0),
+  ]);
 
   return (
     <DashboardShell
@@ -24,6 +28,8 @@ export default async function OwnerAppLayout({ children }: { children: React.Rea
       userEmail={user.email}
       announcement={announcement}
       impersonating={Boolean(user.impersonatorId)}
+      openOrdersCount={openOrdersCount}
+      openAlertsCount={openAlertsCount}
     >
       {children}
     </DashboardShell>

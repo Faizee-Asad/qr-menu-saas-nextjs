@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'MenuQR SaaS — Digital QR Menu for Restaurants & Cafés',
+  title: 'MenuQR SaaS — Warm Digital QR Menus, Table Ordering & Kitchen Board',
   description:
-    'Create a fast mobile-first QR menu for your restaurant or café in under 10 minutes. Manage items, table QR codes, WhatsApp orders, and scan analytics.',
+    'Turn every table into a mouth-watering digital menu. Manage dishes, coupons, live orders, waiter alerts, styled QR standees, and scan analytics.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -14,7 +14,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
           rel="stylesheet"
         />
       </head>

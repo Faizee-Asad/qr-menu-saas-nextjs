@@ -40,7 +40,7 @@ export function PublicMenuClient({
   const [useAltLang, setUseAltLang] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  const [waiterBusy, setWaiterBusy] = useState(false);
+  const [serviceBusy, setServiceBusy] = useState('');
 
   const [activeItem, setActiveItem] = useState<PublicMenuItem | null>(null);
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
@@ -49,13 +49,27 @@ export function PublicMenuClient({
 
   const [cart, setCart] = useState<CartLine[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
+  const [orderMode, setOrderMode] = useState<'dine_in' | 'takeaway' | 'delivery'>('dine_in');
   const [guestName, setGuestName] = useState('');
+  const [guestPhone, setGuestPhone] = useState('');
+  const [guestAddress, setGuestAddress] = useState('');
+  const [pickupTime, setPickupTime] = useState('');
   const [guestNote, setGuestNote] = useState('');
   const [guestTable, setGuestTable] = useState(tableLabel);
 
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discount: number } | null>(null);
+  const [couponMsg, setCouponMsg] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewName, setReviewName] = useState('');
+  const [reviewComment, setReviewComment] = useState('');
+
   const showToast = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 3000);
+    setTimeout(() => setToast(null), 3200);
   };
 
   useEffect(() => {
@@ -67,6 +81,18 @@ export function PublicMenuClient({
       }).catch(() => {});
     }
   }, [restaurant.id, tableId]);
+
+  const featuredItems = useMemo(() => {
+    const out: PublicMenuItem[] = [];
+    for (const c of categories) {
+      for (const it of c.items) {
+        if (!it.isSoldout && (it.tags.includes('Bestseller') || it.tags.includes('Chef Special'))) {
+          out.push(it);
+        }
+      }
+    }
+    return out.slice(0, 8);
+  }, [categories]);
 
   const filteredCategories = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -98,6 +124,26 @@ export function PublicMenuClient({
         body: JSON.stringify({ restaurantId: restaurant.id, tableId, itemId: item.id, event: 'item_view' }),
       }).catch(() => {});
     }
+  };
+
+  const quickAdd = (e: React.MouseEvent, item: PublicMenuItem) => {
+    e.stopPropagation();
+    if (item.isSoldout) return;
+    if (item.variants.length > 0 || item.addonGroups.length > 0) {
+      openItem(item);
+      return;
+    }
+    const key = `${item.id}||`;
+    setCart((prev) => {
+      const idx = prev.findIndex((l) => l.key === key);
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = { ...next[idx], qty: next[idx].qty + 1 };
+        return next;
+      }
+      return [...prev, { key, itemId: item.id, name: item.name, variantLabel: null, addons: [], unitPrice: item.price, qty: 1 }];
+    });
+    showToast(`Added ${item.name}`);
   };
 
   const toggleAddon = (addonId: number, groupId: number, maxSelect: number) => {
@@ -143,79 +189,149 @@ export function PublicMenuClient({
         next[idx] = { ...next[idx], qty: next[idx].qty + sheetQty };
         return next;
       }
-      return [
-        ...prev,
-        {
-          key,
-          itemId: activeItem.id,
-          name: activeItem.name,
-          variantLabel: variant?.label || null,
-          addons: chosenAddons,
-          unitPrice: sheetUnitPrice,
-          qty: sheetQty,
-        },
-      ];
+      return [...prev, { key, itemId: activeItem.id, name: activeItem.name, variantLabel: variant?.label || null, addons: chosenAddons, unitPrice: sheetUnitPrice, qty: sheetQty }];
     });
     setActiveItem(null);
     showToast(`Added ${activeItem.name} to cart`);
   };
 
   const updateCartQty = (key: string, delta: number) => {
-    setCart((prev) =>
-      prev
-        .map((l) => (l.key === key ? { ...l, qty: l.qty + delta } : l))
-        .filter((l) => l.qty > 0)
-    );
+    setCart((prev) => prev.map((l) => (l.key === key ? { ...l, qty: l.qty + delta } : l)).filter((l) => l.qty > 0));
   };
 
   const cartCount = cart.reduce((s, l) => s + l.qty, 0);
-  const cartTotal = cart.reduce((s, l) => s + l.unitPrice * l.qty, 0);
+  const subtotal = cart.reduce((s, l) => s + l.unitPrice * l.qty, 0);
+  const discount = appliedCoupon ? Math.min(subtotal, appliedCoupon.discount) : 0;
+  const gstPct = Number(restaurant.gstPercent ?? 5);
+  const tax = Math.round(Math.max(0, subtotal - discount) * (gstPct / 100) * 100) / 100;
+  const grandTotal = Math.round((Math.max(0, subtotal - discount) + tax) * 100) / 100;
 
-  const handleCallWaiter = async () => {
-    if (waiterBusy) return;
-    setWaiterBusy(true);
+  const applyCoupon = async () => {
+    if (!couponInput.trim()) return;
+    setCouponMsg('');
+    const res = await fetch('/api/coupons/validate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ restaurantId: restaurant.id, code: couponInput.trim(), subtotal }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setAppliedCoupon(null);
+      setCouponMsg(data.error || 'Invalid coupon.');
+      return;
+    }
+    setAppliedCoupon({ code: data.code, discount: data.discount });
+    setCouponMsg(data.message);
+  };
+
+  const sendServiceRequest = async (type: 'waiter' | 'water' | 'bill') => {
+    if (serviceBusy) return;
+    setServiceBusy(type);
     try {
       const res = await fetch('/api/call-waiter', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ restaurantId: restaurant.id, tableId, tableLabel: guestTable || tableLabel }),
+        body: JSON.stringify({ restaurantId: restaurant.id, tableId, tableLabel: guestTable || tableLabel, type }),
       });
       const data = await res.json();
-      showToast(data.message || data.error || 'Waiter notified!');
+      showToast(data.message || data.error || 'Request sent!');
     } catch {
       showToast('Unable to reach staff right now.');
     } finally {
-      setTimeout(() => setWaiterBusy(false), 5000);
+      setTimeout(() => setServiceBusy(''), 4000);
     }
   };
 
-  const sendWhatsAppOrder = () => {
-    const phone = (restaurant.whatsapp || restaurant.phone || '').replace(/[^\d]/g, '');
-    const lines = [
-      `*New Order — ${restaurant.name}*`,
-      guestTable ? `Table: ${guestTable}` : null,
-      guestName ? `Guest: ${guestName}` : null,
-      '',
-      ...cart.map((l) => {
-        const meta = [l.variantLabel, ...l.addons.map((a) => `+${a.name}`)].filter(Boolean).join(', ');
-        return `• ${l.qty}x ${l.name}${meta ? ` (${meta})` : ''} — ${fmtPrice(l.unitPrice * l.qty, restaurant.currencySymbol, restaurant.currencyPosition)}`;
-      }),
-      '',
-      `*Total: ${fmtPrice(cartTotal, restaurant.currencySymbol, restaurant.currencyPosition)}*`,
-      guestNote ? `Note: ${guestNote}` : null,
-    ].filter(Boolean);
-
-    if (restaurant.id > 0) {
-      fetch('/api/track', {
+  const submitOrder = async (viaWhatsapp: boolean) => {
+    if (cart.length === 0 || submitting) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ restaurantId: restaurant.id, tableId, event: 'whatsapp_order' }),
-      }).catch(() => {});
-    }
+        body: JSON.stringify({
+          restaurantId: restaurant.id,
+          tableId,
+          tableLabel: orderMode === 'dine_in' ? guestTable : undefined,
+          guestName: guestName || undefined,
+          guestPhone: guestPhone || undefined,
+          guestAddress: orderMode === 'delivery' ? guestAddress : undefined,
+          pickupTime: orderMode === 'takeaway' ? pickupTime : undefined,
+          note: guestNote || undefined,
+          mode: orderMode,
+          couponCode: appliedCoupon?.code,
+          sentViaWhatsapp: viaWhatsapp,
+          items: cart.map((l) => ({
+            itemId: restaurant.id > 0 ? l.itemId : undefined,
+            name: l.name,
+            variantLabel: l.variantLabel,
+            addonsText: l.addons.map((a) => a.name).join(', ') || null,
+            unitPrice: l.unitPrice,
+            qty: l.qty,
+          })),
+        }),
+      });
+      const data = await res.json();
+      const orderNo = data.orderNo || 'NEW';
 
-    const url = `https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\n'))}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
-    showToast('Opening WhatsApp order…');
+      if (viaWhatsapp) {
+        const phone = (restaurant.whatsapp || restaurant.phone || '').replace(/[^\d]/g, '');
+        const modeText = orderMode === 'dine_in' ? 'Dine-in' : orderMode === 'takeaway' ? 'Takeaway' : 'Delivery';
+        const lines = [
+          `*Order #${orderNo} — ${restaurant.name}*`,
+          `Mode: ${modeText}`,
+          orderMode === 'dine_in' && guestTable ? `Table: ${guestTable}` : null,
+          orderMode === 'takeaway' && pickupTime ? `Pickup: ${pickupTime}` : null,
+          orderMode === 'delivery' && guestAddress ? `Address: ${guestAddress}` : null,
+          guestName ? `Guest: ${guestName}` : null,
+          guestPhone ? `Phone: ${guestPhone}` : null,
+          '',
+          ...cart.map((l) => {
+            const meta = [l.variantLabel, ...l.addons.map((a) => `+${a.name}`)].filter(Boolean).join(', ');
+            return `• ${l.qty}x ${l.name}${meta ? ` (${meta})` : ''} — ${fmtPrice(l.unitPrice * l.qty, restaurant.currencySymbol, restaurant.currencyPosition)}`;
+          }),
+          '',
+          `Subtotal: ${fmtPrice(subtotal, restaurant.currencySymbol, restaurant.currencyPosition)}`,
+          discount > 0 ? `Discount (${appliedCoupon?.code}): -${fmtPrice(discount, restaurant.currencySymbol, restaurant.currencyPosition)}` : null,
+          gstPct > 0 ? `GST (${gstPct}%): ${fmtPrice(tax, restaurant.currencySymbol, restaurant.currencyPosition)}` : null,
+          `*Grand Total: ${fmtPrice(grandTotal, restaurant.currencySymbol, restaurant.currencyPosition)}*`,
+          guestNote ? `Note: ${guestNote}` : null,
+        ].filter(Boolean);
+
+        if (restaurant.id > 0) {
+          fetch('/api/track', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ restaurantId: restaurant.id, tableId, event: 'whatsapp_order' }),
+          }).catch(() => {});
+        }
+        window.open(`https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\n'))}`, '_blank', 'noopener,noreferrer');
+      }
+
+      setCart([]);
+      setAppliedCoupon(null);
+      setCartOpen(false);
+      showToast(`Order ${orderNo} placed successfully!`);
+    } catch {
+      showToast('Could not submit order. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const submitReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch('/api/reviews', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ restaurantId: restaurant.id, rating: reviewRating, guestName: reviewName, comment: reviewComment }),
+    });
+    const data = await res.json();
+    showToast(data.message || data.error || 'Thanks!');
+    if (res.ok) {
+      setReviewOpen(false);
+      setReviewComment('');
+    }
   };
 
   const copyWifi = async () => {
@@ -228,15 +344,13 @@ export function PublicMenuClient({
     }
   };
 
-  const themeClass = `theme-${restaurant.theme || 'classic'}`;
-
   return (
     <div
-      className={`${themeClass} ${cartCount > 0 ? 'has-floating-cart' : ''}`}
+      className={`theme-${restaurant.theme || 'classic'} ${cartCount > 0 ? 'has-floating-cart' : ''}`}
       style={
         {
-          '--menu-primary': restaurant.primaryColor || '#0f5c4d',
-          '--menu-font': restaurant.font ? `'${restaurant.font}', sans-serif` : `'Inter', -apple-system, BlinkMacSystemFont, sans-serif`,
+          '--menu-primary': restaurant.primaryColor || '#C83E2B',
+          '--menu-font': restaurant.font ? `'${restaurant.font}', sans-serif` : `'Plus Jakarta Sans', sans-serif`,
           minHeight: '100vh',
           background: 'var(--menu-bg)',
           color: 'var(--menu-text)',
@@ -245,11 +359,13 @@ export function PublicMenuClient({
         } as React.CSSProperties
       }
     >
-      {/* Hero */}
+      {restaurant.promoBanner && <div className="menu-promo-bar">{restaurant.promoBanner}</div>}
+
       <header className="menu-hero">
         {restaurant.coverImage && (
           <div className="menu-cover">
             <img src={restaurant.coverImage} alt={restaurant.name} className="menu-cover-img" />
+            <div className="menu-cover-scrim" />
           </div>
         )}
         <div className="menu-container menu-header-card">
@@ -259,6 +375,9 @@ export function PublicMenuClient({
               <div className="menu-title-top">
                 <h1>{restaurant.name}</h1>
                 {tableLabel && <span className="table-badge">{tableLabel}</span>}
+                {restaurant.avgRating && (
+                  <span className="rating-badge">⭐ {restaurant.avgRating.toFixed(1)} {restaurant.reviewCount ? `(${restaurant.reviewCount})` : ''}</span>
+                )}
               </div>
               {restaurant.tagline && <p className="menu-tagline">{restaurant.tagline}</p>}
             </div>
@@ -269,19 +388,22 @@ export function PublicMenuClient({
               Info &amp; Wi-Fi
             </button>
             {showLangSwitch && (
-              <button
-                type="button"
-                className="pill-btn"
-                aria-pressed={useAltLang}
-                onClick={() => setUseAltLang((v) => !v)}
-              >
-                {useAltLang ? 'English' : 'Alt Language'}
+              <button type="button" className="pill-btn" aria-pressed={useAltLang} onClick={() => setUseAltLang((v) => !v)}>
+                {useAltLang ? 'English' : 'Alt Lang'}
               </button>
             )}
             {restaurant.callWaiterEnabled && (
-              <button type="button" className="pill-btn pill-btn-accent" disabled={waiterBusy} onClick={handleCallWaiter}>
-                {waiterBusy ? 'Staff Notified ✓' : '🔔 Call Waiter'}
-              </button>
+              <>
+                <button type="button" className="pill-btn pill-btn-accent" disabled={serviceBusy === 'waiter'} onClick={() => sendServiceRequest('waiter')}>
+                  {serviceBusy === 'waiter' ? 'Notified ✓' : '🔔 Waiter'}
+                </button>
+                <button type="button" className="pill-btn" disabled={serviceBusy === 'water'} onClick={() => sendServiceRequest('water')}>
+                  {serviceBusy === 'water' ? 'Sent ✓' : '💧 Water'}
+                </button>
+                <button type="button" className="pill-btn pill-btn-danger" disabled={serviceBusy === 'bill'} onClick={() => sendServiceRequest('bill')}>
+                  {serviceBusy === 'bill' ? 'Sent ✓' : '🧾 Bill'}
+                </button>
+              </>
             )}
           </div>
 
@@ -297,22 +419,17 @@ export function PublicMenuClient({
               {restaurant.wifiName && (
                 <div className="info-row">
                   <span>📶 Wi-Fi: <strong>{restaurant.wifiName}</strong> {restaurant.wifiPass ? `· ${restaurant.wifiPass}` : ''}</span>
-                  {restaurant.wifiPass && (
-                    <button type="button" className="copy-wifi-btn" onClick={copyWifi}>Copy</button>
-                  )}
+                  {restaurant.wifiPass && <button type="button" className="copy-wifi-btn" onClick={copyWifi}>Copy</button>}
                 </div>
               )}
               {(restaurant.taxLabel || restaurant.serviceChargeNote) && (
-                <div className="info-notes">
-                  {[restaurant.taxLabel, restaurant.serviceChargeNote].filter(Boolean).join(' · ')}
-                </div>
+                <div className="info-notes">{[restaurant.taxLabel, restaurant.serviceChargeNote].filter(Boolean).join(' · ')}</div>
               )}
             </div>
           )}
         </div>
       </header>
 
-      {/* Sticky Controls */}
       <div className="sticky-controls">
         <div className="menu-container">
           <div className="search-filter-row">
@@ -321,22 +438,15 @@ export function PublicMenuClient({
               <input
                 type="search"
                 className="menu-search-input"
-                placeholder="Search dishes..."
+                placeholder="Search dishes, spices, pizzas..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
-            <button
-              type="button"
-              className="veg-filter-btn"
-              aria-pressed={vegOnly}
-              onClick={() => setVegOnly((v) => !v)}
-            >
-              <span className="diet-dot" />
-              Veg
+            <button type="button" className="veg-filter-btn" aria-pressed={vegOnly} onClick={() => setVegOnly((v) => !v)}>
+              <span className="diet-dot" /> Veg
             </button>
           </div>
-
           <div className="cat-tabs-scroll">
             {filteredCategories.map((cat, idx) => (
               <a key={cat.id} href={`#cat-${cat.id}`} className={`cat-tab ${idx === 0 ? 'is-active' : ''}`}>
@@ -347,12 +457,27 @@ export function PublicMenuClient({
         </div>
       </div>
 
-      {/* Menu Content */}
       <main className="menu-main menu-container">
+        {/* Chef's Picks Carousel */}
+        {!search && !vegOnly && featuredItems.length > 0 && (
+          <section className="picks-section">
+            <h2 className="picks-title">🔥 Chef&apos;s Picks &amp; Bestsellers</h2>
+            <div className="picks-scroll">
+              {featuredItems.map((it) => (
+                <div key={it.id} className="pick-card" onClick={() => openItem(it)}>
+                  {it.image && <img src={it.image} alt={it.name} />}
+                  <div className="pick-card-body">
+                    <strong>{useAltLang && it.nameAlt ? it.nameAlt : it.name}</strong>
+                    <span>{fmtPrice(it.variants.length ? Math.min(...it.variants.map((v) => v.price)) : it.price, restaurant.currencySymbol, restaurant.currencyPosition)}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         {filteredCategories.length === 0 ? (
-          <div className="menu-empty-card">
-            <p>No dishes match your filter.</p>
-          </div>
+          <div className="menu-empty-card"><p>No dishes match your filter.</p></div>
         ) : (
           filteredCategories.map((cat) => (
             <section key={cat.id} id={`cat-${cat.id}`} className="menu-cat-section">
@@ -362,37 +487,32 @@ export function PublicMenuClient({
               </div>
               <div className="menu-items-grid">
                 {cat.items.map((item) => (
-                  <article
-                    key={item.id}
-                    className={`menu-item-card ${item.isSoldout ? 'is-soldout' : ''}`}
-                    onClick={() => openItem(item)}
-                  >
+                  <article key={item.id} className={`menu-item-card ${item.isSoldout ? 'is-soldout' : ''}`} onClick={() => openItem(item)}>
                     <div className="item-card-body">
                       <div className="item-badges-row">
-                        <span className={`diet-dot diet-${item.foodType}`} title={item.foodType} />
+                        <span className={`diet-dot diet-${item.foodType}`} />
                         {item.isSoldout && <span className="tag-pill tag-soldout">Sold Out</span>}
-                        {item.tags.map((tag) => (
-                          <span key={tag} className="tag-pill">{tag}</span>
-                        ))}
+                        {item.tags.map((tag) => <span key={tag} className="tag-pill">{tag}</span>)}
                         {item.spiceLevel !== 'none' && <span className="spice-pill">🌶 {item.spiceLevel}</span>}
                       </div>
                       <h3 className="item-card-title">{useAltLang && item.nameAlt ? item.nameAlt : item.name}</h3>
                       {(item.description || item.descriptionAlt) && (
-                        <p className="item-card-desc">
-                          {useAltLang && item.descriptionAlt ? item.descriptionAlt : item.description}
-                        </p>
+                        <p className="item-card-desc">{useAltLang && item.descriptionAlt ? item.descriptionAlt : item.description}</p>
                       )}
                       <div className="item-card-footer">
-                        <span className="item-card-price">
-                          {fmtPrice(
-                            item.variants.length > 0 ? Math.min(...item.variants.map((v) => v.price)) : item.price,
-                            restaurant.currencySymbol,
-                            restaurant.currencyPosition
+                        <div>
+                          <span className="item-card-price">
+                            {fmtPrice(item.variants.length > 0 ? Math.min(...item.variants.map((v) => v.price)) : item.price, restaurant.currencySymbol, restaurant.currencyPosition)}
+                            {item.variants.length > 0 ? '+' : ''}
+                          </span>
+                          {(item.variants.length > 0 || item.addonGroups.length > 0) && (
+                            <span className="customizable-hint" style={{ marginLeft: 6 }}>Customizable</span>
                           )}
-                          {item.variants.length > 0 ? '+' : ''}
-                        </span>
-                        {(item.variants.length > 0 || item.addonGroups.length > 0) && (
-                          <span className="customizable-hint">Customizable</span>
+                        </div>
+                        {restaurant.whatsappOrderEnabled && !item.isSoldout && (
+                          <button type="button" className="quick-add-btn" onClick={(e) => quickAdd(e, item)}>
+                            + ADD
+                          </button>
                         )}
                       </div>
                     </div>
@@ -409,26 +529,16 @@ export function PublicMenuClient({
         )}
       </main>
 
-      {/* Footer */}
       <footer className="menu-footer">
         <div className="menu-container">
-          {restaurant.address && <p className="footer-address">{restaurant.address}</p>}
+          {restaurant.address && <p style={{ margin: 0 }}>{restaurant.address}</p>}
           <div className="footer-links-row">
-            {restaurant.mapsUrl && (
-              <a href={restaurant.mapsUrl} target="_blank" rel="noreferrer" className="footer-pill">
-                Directions
-              </a>
-            )}
-            {restaurant.phone && (
-              <a href={`tel:${restaurant.phone}`} className="footer-pill">
-                Call Restaurant
-              </a>
-            )}
+            {restaurant.mapsUrl && <a href={restaurant.mapsUrl} target="_blank" rel="noreferrer" className="footer-pill">Directions</a>}
+            {restaurant.phone && <a href={`tel:${restaurant.phone}`} className="footer-pill">Call Restaurant</a>}
+            <button type="button" className="footer-pill" onClick={() => setReviewOpen(true)}>⭐ Rate Your Visit</button>
           </div>
           {!removeBranding && (
-            <p className="powered-by">
-              Powered by <Link href="/">MenuQR SaaS</Link>
-            </p>
+            <p className="powered-by" style={{ margin: 0 }}>Powered by <Link href="/">MenuQR SaaS</Link></p>
           )}
         </div>
       </footer>
@@ -447,26 +557,16 @@ export function PublicMenuClient({
             </div>
             <h3 className="sheet-title">{useAltLang && activeItem.nameAlt ? activeItem.nameAlt : activeItem.name}</h3>
             {(activeItem.description || activeItem.descriptionAlt) && (
-              <p className="sheet-desc">
-                {useAltLang && activeItem.descriptionAlt ? activeItem.descriptionAlt : activeItem.description}
-              </p>
+              <p className="sheet-desc">{useAltLang && activeItem.descriptionAlt ? activeItem.descriptionAlt : activeItem.description}</p>
             )}
 
             {activeItem.variants.length > 0 && (
               <div className="sheet-group">
-                <div className="sheet-group-head">
-                  <span>Choose Size / Variant</span>
-                  <span className="sheet-group-rule">Required</span>
-                </div>
+                <div className="sheet-group-head"><span>Choose Size / Variant</span><span className="sheet-group-rule">Required</span></div>
                 {activeItem.variants.map((v, idx) => (
                   <label key={v.id} className="sheet-option">
                     <span className="sheet-option-left">
-                      <input
-                        type="radio"
-                        name="variant"
-                        checked={selectedVariantIdx === idx}
-                        onChange={() => setSelectedVariantIdx(idx)}
-                      />
+                      <input type="radio" name="variant" checked={selectedVariantIdx === idx} onChange={() => setSelectedVariantIdx(idx)} />
                       <span>{v.label}</span>
                     </span>
                     <strong>{fmtPrice(v.price, restaurant.currencySymbol, restaurant.currencyPosition)}</strong>
@@ -477,18 +577,11 @@ export function PublicMenuClient({
 
             {activeItem.addonGroups.map((g) => (
               <div key={g.id} className="sheet-group">
-                <div className="sheet-group-head">
-                  <span>{g.name}</span>
-                  <span className="sheet-group-rule">Up to {g.maxSelect}</span>
-                </div>
+                <div className="sheet-group-head"><span>{g.name}</span><span className="sheet-group-rule">Up to {g.maxSelect}</span></div>
                 {g.addons.map((a) => (
                   <label key={a.id} className="sheet-option">
                     <span className="sheet-option-left">
-                      <input
-                        type="checkbox"
-                        checked={selectedAddonIds.includes(a.id)}
-                        onChange={() => toggleAddon(a.id, g.id, g.maxSelect)}
-                      />
+                      <input type="checkbox" checked={selectedAddonIds.includes(a.id)} onChange={() => toggleAddon(a.id, g.id, g.maxSelect)} />
                       <span>{a.name}</span>
                     </span>
                     <span>+{fmtPrice(a.price, restaurant.currencySymbol, restaurant.currencyPosition)}</span>
@@ -504,15 +597,8 @@ export function PublicMenuClient({
                   <span className="qty-val">{sheetQty}</span>
                   <button type="button" className="qty-btn" onClick={() => setSheetQty((q) => q + 1)}>+</button>
                 </div>
-                <button
-                  type="button"
-                  className="menu-btn-primary"
-                  disabled={activeItem.isSoldout}
-                  onClick={addToCart}
-                >
-                  {activeItem.isSoldout
-                    ? 'Currently Sold Out'
-                    : `Add · ${fmtPrice(sheetUnitPrice * sheetQty, restaurant.currencySymbol, restaurant.currencyPosition)}`}
+                <button type="button" className="menu-btn-primary" disabled={activeItem.isSoldout} onClick={addToCart}>
+                  {activeItem.isSoldout ? 'Currently Sold Out' : `Add · ${fmtPrice(sheetUnitPrice * sheetQty, restaurant.currencySymbol, restaurant.currencyPosition)}`}
                 </button>
               </div>
             )}
@@ -524,8 +610,8 @@ export function PublicMenuClient({
       {restaurant.whatsappOrderEnabled && cartCount > 0 && !cartOpen && (
         <div className="cart-floating-bar">
           <button type="button" className="cart-bar-btn" onClick={() => setCartOpen(true)}>
-            <span>{cartCount} item{cartCount > 1 ? 's' : ''} · {fmtPrice(cartTotal, restaurant.currencySymbol, restaurant.currencyPosition)}</span>
-            <span>View Cart →</span>
+            <span>{cartCount} item{cartCount > 1 ? 's' : ''} · {fmtPrice(grandTotal, restaurant.currencySymbol, restaurant.currencyPosition)}</span>
+            <span>View Order →</span>
           </button>
         </div>
       )}
@@ -537,22 +623,27 @@ export function PublicMenuClient({
             <div className="sheet-handle" />
             <button type="button" className="sheet-close" onClick={() => setCartOpen(false)}>×</button>
             <div className="cart-sheet-head">
-              <h3 style={{ margin: 0 }}>Your Order</h3>
-              <button type="button" className="text-btn" onClick={() => { setCart([]); setCartOpen(false); }}>Clear</button>
+              <h3 style={{ margin: 0, fontFamily: 'var(--menu-display)' }}>Your Order</h3>
+              <button type="button" className="text-btn" onClick={() => { setCart([]); setAppliedCoupon(null); setCartOpen(false); }}>Clear</button>
             </div>
+
+            <div className="mode-pills">
+              {([['dine_in', '🍽️ Dine-in'], ['takeaway', '🛍️ Takeaway'], ['delivery', '🛵 Delivery']] as const).map(([m, label]) => (
+                <button key={m} type="button" className={`mode-pill ${orderMode === m ? 'is-active' : ''}`} onClick={() => setOrderMode(m)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+
             <div className="cart-lines">
               {cart.map((l) => (
                 <div key={l.key} className="cart-line">
-                  <div className="cart-line-info">
+                  <div style={{ flex: 1, minWidth: 0 }}>
                     <strong>{l.name}</strong>
                     {(l.variantLabel || l.addons.length > 0) && (
-                      <div className="cart-line-addons">
-                        {[l.variantLabel, ...l.addons.map((a) => `+${a.name}`)].filter(Boolean).join(', ')}
-                      </div>
+                      <div className="cart-line-addons">{[l.variantLabel, ...l.addons.map((a) => `+${a.name}`)].filter(Boolean).join(', ')}</div>
                     )}
-                    <div className="cart-line-price">
-                      {fmtPrice(l.unitPrice * l.qty, restaurant.currencySymbol, restaurant.currencyPosition)}
-                    </div>
+                    <div className="cart-line-price">{fmtPrice(l.unitPrice * l.qty, restaurant.currencySymbol, restaurant.currencyPosition)}</div>
                   </div>
                   <div className="qty-stepper">
                     <button type="button" className="qty-btn" onClick={() => updateCartQty(l.key, -1)}>−</button>
@@ -562,37 +653,58 @@ export function PublicMenuClient({
                 </div>
               ))}
             </div>
-            <div className="cart-total-row">
-              <strong>Total</strong>
-              <strong>{fmtPrice(cartTotal, restaurant.currencySymbol, restaurant.currencyPosition)}</strong>
+
+            <div className="coupon-row">
+              <input className="cart-input" placeholder="Coupon code (e.g. DEMO10)" value={couponInput} onChange={(e) => setCouponInput(e.target.value.toUpperCase())} />
+              <button type="button" className="pill-btn" style={{ minHeight: 42 }} onClick={applyCoupon}>Apply</button>
             </div>
-            <p className="cart-notes-hint">{restaurant.taxLabel || 'Prices as displayed on menu'}</p>
+            {couponMsg && <div style={{ fontSize: '0.78rem', fontWeight: 700, color: appliedCoupon ? '#1e7e45' : '#c83e2b', marginBottom: '0.5rem' }}>{couponMsg}</div>}
+
+            <div className="cart-totals-box">
+              <div className="cart-total-row"><span>Subtotal</span><span>{fmtPrice(subtotal, restaurant.currencySymbol, restaurant.currencyPosition)}</span></div>
+              {discount > 0 && <div className="cart-total-row" style={{ color: '#1e7e45' }}><span>Discount ({appliedCoupon?.code})</span><span>−{fmtPrice(discount, restaurant.currencySymbol, restaurant.currencyPosition)}</span></div>}
+              {gstPct > 0 && <div className="cart-total-row"><span>GST ({gstPct}%)</span><span>{fmtPrice(tax, restaurant.currencySymbol, restaurant.currencyPosition)}</span></div>}
+              <div className="cart-total-row cart-total-grand"><strong>Total</strong><strong>{fmtPrice(grandTotal, restaurant.currencySymbol, restaurant.currencyPosition)}</strong></div>
+            </div>
+
             <div className="cart-form">
-              <input
-                type="text"
-                className="cart-input"
-                placeholder="Table number (e.g. Table 4)"
-                value={guestTable}
-                onChange={(e) => setGuestTable(e.target.value)}
-              />
-              <input
-                type="text"
-                className="cart-input"
-                placeholder="Your name (optional)"
-                value={guestName}
-                onChange={(e) => setGuestName(e.target.value)}
-              />
-              <input
-                type="text"
-                className="cart-input"
-                placeholder="Cooking instructions (optional)"
-                value={guestNote}
-                onChange={(e) => setGuestNote(e.target.value)}
-              />
-              <button type="button" className="menu-btn-primary btn-whatsapp" onClick={sendWhatsAppOrder}>
-                Send Order on WhatsApp →
-              </button>
+              {orderMode === 'dine_in' && <input className="cart-input" placeholder="Table number (e.g. Table 4)" value={guestTable} onChange={(e) => setGuestTable(e.target.value)} />}
+              {orderMode === 'takeaway' && <input className="cart-input" placeholder="Pickup time (e.g. 8:15 PM)" value={pickupTime} onChange={(e) => setPickupTime(e.target.value)} />}
+              {orderMode === 'delivery' && <input className="cart-input" placeholder="Delivery address" value={guestAddress} onChange={(e) => setGuestAddress(e.target.value)} />}
+              <input className="cart-input" placeholder="Your name (optional)" value={guestName} onChange={(e) => setGuestName(e.target.value)} />
+              <input className="cart-input" placeholder="Phone number (optional)" value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} />
+              <input className="cart-input" placeholder="Cooking instructions (optional)" value={guestNote} onChange={(e) => setGuestNote(e.target.value)} />
+              <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.25rem' }}>
+                <button type="button" className="menu-btn-primary" disabled={submitting} onClick={() => submitOrder(false)}>
+                  Place Order
+                </button>
+                <button type="button" className="menu-btn-primary btn-whatsapp" disabled={submitting} onClick={() => submitOrder(true)}>
+                  WhatsApp →
+                </button>
+              </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Rating Modal */}
+      {reviewOpen && (
+        <div className="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && setReviewOpen(false)}>
+          <div className="item-sheet">
+            <div className="sheet-handle" />
+            <button type="button" className="sheet-close" onClick={() => setReviewOpen(false)}>×</button>
+            <h3 className="sheet-title">Rate {restaurant.name}</h3>
+            <p className="sheet-desc">How was the food and service today?</p>
+            <form onSubmit={submitReview} className="cart-form">
+              <div className="stars-row">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button key={n} type="button" className={`star-btn ${n <= reviewRating ? 'is-on' : ''}`} onClick={() => setReviewRating(n)}>⭐</button>
+                ))}
+              </div>
+              <input className="cart-input" placeholder="Your name (optional)" value={reviewName} onChange={(e) => setReviewName(e.target.value)} />
+              <textarea className="cart-input" rows={3} placeholder="Share a quick comment..." value={reviewComment} onChange={(e) => setReviewComment(e.target.value)} />
+              <button type="submit" className="menu-btn-primary">Submit Feedback</button>
+            </form>
           </div>
         </div>
       )}

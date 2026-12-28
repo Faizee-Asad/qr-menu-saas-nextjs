@@ -52,6 +52,10 @@ export interface PublicRestaurant {
   callWaiterEnabled: boolean;
   defaultLang: string;
   noindexEnabled: boolean;
+  promoBanner?: string | null;
+  gstPercent?: number;
+  avgRating?: number | null;
+  reviewCount?: number;
 }
 
 export const DEMO_RESTAURANT: PublicRestaurant = {
@@ -59,7 +63,7 @@ export const DEMO_RESTAURANT: PublicRestaurant = {
   name: 'Spice Garden Bistro',
   slug: 'demo',
   logo: null,
-  coverImage: null,
+  coverImage: '/img/demo-cover.jpg',
   tagline: 'Wood-Fired Kitchen & Craft Beverages · Demo Menu',
   address: '42 MG Road, Indiranagar, Bengaluru',
   phone: '+91 98765 43210',
@@ -69,15 +73,19 @@ export const DEMO_RESTAURANT: PublicRestaurant = {
   wifiPass: 'Welcome@2026',
   currencySymbol: '₹',
   currencyPosition: 'before',
-  taxLabel: 'Prices inclusive of 5% GST',
+  taxLabel: '5% GST applicable on dine-in & takeaway',
   serviceChargeNote: 'No service charge',
   theme: 'classic',
-  primaryColor: '#0F5C4D',
-  font: 'Inter',
+  primaryColor: '#C83E2B',
+  font: 'Plus Jakarta Sans',
   whatsappOrderEnabled: true,
   callWaiterEnabled: true,
   defaultLang: 'en',
   noindexEnabled: false,
+  promoBanner: '✨ Use code DEMO10 for 10% off your first table order today!',
+  gstPercent: 5,
+  avgRating: 4.8,
+  reviewCount: 142,
 };
 
 export const DEMO_CATEGORIES: PublicMenuCategory[] = [
@@ -94,7 +102,7 @@ export const DEMO_CATEGORIES: PublicMenuCategory[] = [
         description: 'Charcoal-grilled cottage cheese marinated in hung curd, Kashmiri chilli, and fenugreek.',
         descriptionAlt: 'हंग कर्ड और कश्मीरी मिर्च में मैरीनेट किया तंदूरी पनीर।',
         price: 260,
-        image: null,
+        image: '/img/dish-paneer.jpg',
         foodType: 'veg',
         spiceLevel: 'medium',
         tags: ['Bestseller'],
@@ -124,7 +132,7 @@ export const DEMO_CATEGORIES: PublicMenuCategory[] = [
         description: 'Wok-tossed chicken bites with crushed black pepper, curry leaves, and roasted garlic.',
         descriptionAlt: null,
         price: 295,
-        image: null,
+        image: '/img/dish-chicken.jpg',
         foodType: 'nonveg',
         spiceLevel: 'hot',
         tags: ['Chef Special'],
@@ -147,7 +155,7 @@ export const DEMO_CATEGORIES: PublicMenuCategory[] = [
         description: 'San Marzano tomato sauce, fresh buffalo mozzarella, basil leaves, and extra virgin olive oil.',
         descriptionAlt: null,
         price: 340,
-        image: null,
+        image: '/img/dish-margherita.jpg',
         foodType: 'veg',
         spiceLevel: 'none',
         tags: ['Bestseller'],
@@ -178,7 +186,7 @@ export const DEMO_CATEGORIES: PublicMenuCategory[] = [
         description: 'Creamy burrata, wild mushrooms, and white truffle oil on 48-hour sourdough crust.',
         descriptionAlt: null,
         price: 540,
-        image: null,
+        image: '/img/dish-burrata.jpg',
         foodType: 'veg',
         spiceLevel: 'none',
         tags: ['New'],
@@ -201,7 +209,7 @@ export const DEMO_CATEGORIES: PublicMenuCategory[] = [
         description: 'Silky 70% dark chocolate mousse topped with sea-salt caramel crisp.',
         descriptionAlt: null,
         price: 210,
-        image: null,
+        image: '/img/dish-mousse.jpg',
         foodType: 'egg',
         spiceLevel: 'none',
         tags: ['Bestseller'],
@@ -217,7 +225,7 @@ export const DEMO_CATEGORIES: PublicMenuCategory[] = [
         description: 'Freshly muddled mint, cold-pressed ginger, lime juice, and sparkling soda.',
         descriptionAlt: null,
         price: 140,
-        image: null,
+        image: '/img/dish-cooler.jpg',
         foodType: 'veg',
         spiceLevel: 'none',
         tags: [],

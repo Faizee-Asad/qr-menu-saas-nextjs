@@ -25,8 +25,8 @@ export function AnalyticsChart({
           <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
           <Tooltip />
           <Legend />
-          <Bar dataKey="scans" name="QR Scans" fill="#0f5c4d" radius={[4, 4, 0, 0]} />
-          <Bar dataKey="orders" name="WhatsApp Orders" fill="#ea580c" radius={[4, 4, 0, 0]} />
+          <Bar dataKey="scans" name="QR Scans" fill="#c83e2b" radius={[6, 6, 0, 0]} />
+          <Bar dataKey="orders" name="WhatsApp Orders" fill="#e89a2c" radius={[6, 6, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </div>
