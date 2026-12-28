@@ -108,6 +108,19 @@ enum DiscountType {
   flat
 }
 
+enum BillStatus {
+  unpaid
+  paid
+  void
+}
+
+enum BillPaymentMethod {
+  cash
+  upi
+  card
+  online
+}
+
 model User {
   id              Int        @id @default(autoincrement())
   restaurantId    Int?       @map("restaurant_id")
@@ -161,6 +174,9 @@ model Restaurant {
   noindexEnabled       Boolean          @default(false) @map("noindex_enabled")
   promoBanner          String?          @map("promo_banner") @db.VarChar(255)
   gstPercent           Decimal          @default(5.00) @map("gst_percent") @db.Decimal(5, 2)
+  autoBillEnabled      Boolean          @default(true) @map("auto_bill_enabled")
+  gstNumber            String?          @map("gst_number") @db.VarChar(30)
+  upiId                String?          @map("upi_id") @db.VarChar(100)
   status               RestaurantStatus @default(trial)
   trialEndsAt          DateTime?        @map("trial_ends_at")
   createdAt            DateTime         @default(now()) @map("created_at")
@@ -180,6 +196,7 @@ model Restaurant {
   serviceRequests ServiceRequest[]
   coupons         Coupon[]
   reviews         Review[]
+  bills           Bill[]
 
   @@index([ownerId])
   @@index([status])
@@ -477,6 +494,7 @@ model Order {
 
   restaurant Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   items      OrderItem[]
+  bill       Bill?
 
   @@index([restaurantId, status, createdAt])
   @@map("orders")
@@ -547,4 +565,50 @@ model Review {
 
   @@index([restaurantId, createdAt])
   @@map("reviews")
+}
+
+model Bill {
+  id            Int                @id @default(autoincrement())
+  billNo        String             @unique @map("bill_no") @db.VarChar(40)
+  restaurantId  Int                @map("restaurant_id")
+  orderId       Int?               @unique @map("order_id")
+  tableLabel    String?            @map("table_label") @db.VarChar(60)
+  guestName     String?            @map("guest_name") @db.VarChar(100)
+  guestPhone    String?            @map("guest_phone") @db.VarChar(30)
+  mode          OrderMode          @default(dine_in)
+  couponCode    String?            @map("coupon_code") @db.VarChar(40)
+  subtotal      Decimal            @default(0.00) @db.Decimal(10, 2)
+  discount      Decimal            @default(0.00) @db.Decimal(10, 2)
+  gstPercent    Decimal            @default(5.00) @map("gst_percent") @db.Decimal(5, 2)
+  tax           Decimal            @default(0.00) @db.Decimal(10, 2)
+  roundOff      Decimal            @default(0.00) @map("round_off") @db.Decimal(10, 2)
+  total         Decimal            @default(0.00) @db.Decimal(10, 2)
+  status        BillStatus         @default(unpaid)
+  paymentMethod BillPaymentMethod? @map("payment_method")
+  paidAt        DateTime?          @map("paid_at")
+  createdAt     DateTime           @default(now()) @map("created_at")
+  updatedAt     DateTime           @updatedAt @map("updated_at")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  order      Order?     @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  items      BillItem[]
+
+  @@index([restaurantId, status, createdAt])
+  @@map("bills")
+}
+
+model BillItem {
+  id           Int     @id @default(autoincrement())
+  billId       Int     @map("bill_id")
+  name         String  @db.VarChar(160)
+  variantLabel String? @map("variant_label") @db.VarChar(80)
+  addonsText   String? @map("addons_text") @db.Text
+  unitPrice    Decimal @map("unit_price") @db.Decimal(10, 2)
+  qty          Int     @default(1)
+  lineTotal    Decimal @map("line_total") @db.Decimal(10, 2)
+
+  bill Bill @relation(fields: [billId], references: [id], onDelete: Cascade)
+
+  @@index([billId])
+  @@map("bill_items")
 }

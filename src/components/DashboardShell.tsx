@@ -15,11 +15,13 @@ interface ShellProps {
   impersonating?: boolean;
   openOrdersCount?: number;
   openAlertsCount?: number;
+  unpaidBillsCount?: number;
 }
 
 const NAV_ITEMS = [
   { href: '/app', label: 'Overview', icon: '📊' },
   { href: '/app/orders', label: 'Live Orders', icon: '🍳', badgeKey: 'orders' as const },
+  { href: '/app/bills', label: 'Bills & POS', icon: '🧾', badgeKey: 'bills' as const },
   { href: '/app/alerts', label: 'Table Alerts', icon: '🔔', badgeKey: 'alerts' as const },
   { href: '/app/categories', label: 'Categories', icon: '📁' },
   { href: '/app/items', label: 'Menu Items', icon: '🍽️' },
@@ -45,6 +47,7 @@ export function DashboardShell({
   impersonating = false,
   openOrdersCount = 0,
   openAlertsCount = 0,
+  unpaidBillsCount = 0,
 }: ShellProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -62,9 +65,10 @@ export function DashboardShell({
     router.refresh();
   };
 
-  const badgeCount = (key?: 'orders' | 'alerts') => {
+  const badgeCount = (key?: 'orders' | 'alerts' | 'bills') => {
     if (key === 'orders') return openOrdersCount;
     if (key === 'alerts') return openAlertsCount;
+    if (key === 'bills') return unpaidBillsCount;
     return 0;
   };
 

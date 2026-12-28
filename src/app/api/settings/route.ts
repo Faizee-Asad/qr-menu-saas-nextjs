@@ -25,6 +25,9 @@ const schema = z.object({
   noindexEnabled: z.boolean().default(false),
   promoBanner: z.string().trim().max(255).nullable().optional(),
   gstPercent: z.number().min(0).max(50).optional(),
+  autoBillEnabled: z.boolean().optional(),
+  gstNumber: z.string().trim().max(30).nullable().optional(),
+  upiId: z.string().trim().max(100).nullable().optional(),
   defaultLang: z.string().max(10).default('en'),
 });
 
@@ -66,6 +69,9 @@ export async function POST(req: NextRequest) {
       noindexEnabled: parsed.data.noindexEnabled,
       promoBanner: parsed.data.promoBanner !== undefined ? parsed.data.promoBanner || null : undefined,
       gstPercent: parsed.data.gstPercent !== undefined ? parsed.data.gstPercent : undefined,
+      autoBillEnabled: parsed.data.autoBillEnabled !== undefined ? parsed.data.autoBillEnabled : undefined,
+      gstNumber: parsed.data.gstNumber !== undefined ? parsed.data.gstNumber || null : undefined,
+      upiId: parsed.data.upiId !== undefined ? parsed.data.upiId || null : undefined,
       defaultLang: parsed.data.defaultLang,
     },
   });

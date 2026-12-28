@@ -10,7 +10,12 @@ export default async function OrdersPage() {
 
   const [restaurant, orders] = await Promise.all([
     prisma.restaurant.findUniqueOrThrow({ where: { id: user.restaurantId }, select: { currencySymbol: true } }),
-    prisma.order.findMany({ where: { restaurantId: user.restaurantId }, include: { items: true }, orderBy: { id: 'desc' }, take: 100 }),
+    prisma.order.findMany({
+      where: { restaurantId: user.restaurantId },
+      include: { items: true, bill: { select: { id: true, billNo: true, status: true, total: true } } },
+      orderBy: { id: 'desc' },
+      take: 100,
+    }),
   ]);
 
   return (
@@ -20,6 +25,7 @@ export default async function OrdersPage() {
         ...o,
         total: Number(o.total),
         createdAt: o.createdAt.toISOString(),
+        bill: o.bill ? { ...o.bill, total: Number(o.bill.total) } : null,
         items: o.items.map((it) => ({ ...it, lineTotal: Number(it.lineTotal) })),
       }))}
     />

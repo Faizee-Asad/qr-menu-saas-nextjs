@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 interface OrderItemRow {
@@ -26,12 +27,14 @@ interface OrderRow {
   total: number;
   createdAt: string;
   items: OrderItemRow[];
+  bill?: { id: number; billNo: string; status: string; total: number } | null;
 }
 
 export function OrdersClient({ initialOrders, currencySymbol }: { initialOrders: OrderRow[]; currencySymbol: string }) {
   const router = useRouter();
   const [orders, setOrders] = useState<OrderRow[]>(initialOrders);
   const [filter, setFilter] = useState('all');
+  const [notice, setNotice] = useState('');
 
   const refresh = async () => {
     const res = await fetch('/api/orders');
@@ -41,11 +44,16 @@ export function OrdersClient({ initialOrders, currencySymbol }: { initialOrders:
   };
 
   const setStatus = async (id: number, status: OrderRow['status']) => {
-    await fetch(`/api/orders/${id}`, {
+    setNotice('');
+    const res = await fetch(`/api/orders/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status }),
     });
+    const data = await res.json();
+    if (data.bill?.billNo) {
+      setNotice(`🧾 Bill ${data.bill.billNo} automatically generated!`);
+    }
     await refresh();
   };
 
@@ -56,10 +64,12 @@ export function OrdersClient({ initialOrders, currencySymbol }: { initialOrders:
       <div className="page-head-row">
         <div>
           <h1 style={{ margin: 0, fontSize: '1.65rem' }}>Live Kitchen Orders</h1>
-          <p className="muted-text">Manage dine-in, takeaway, and delivery orders in real time.</p>
+          <p className="muted-text">Marking an order Served automatically generates its GST bill.</p>
         </div>
         <button type="button" className="btn btn-outline btn-sm" onClick={refresh}>↻ Refresh</button>
       </div>
+
+      {notice && <div className="alert alert-success">{notice}</div>}
 
       <div className="range-pills">
         {['all', 'new', 'preparing', 'ready', 'served', 'cancelled'].map((s) => (
@@ -112,7 +122,12 @@ export function OrdersClient({ initialOrders, currencySymbol }: { initialOrders:
               <div className="row-actions">
                 {o.status === 'new' && <button type="button" className="btn btn-accent btn-sm" onClick={() => setStatus(o.id, 'preparing')}>Start Preparing</button>}
                 {o.status === 'preparing' && <button type="button" className="btn btn-primary btn-sm" onClick={() => setStatus(o.id, 'ready')}>Mark Ready</button>}
-                {o.status === 'ready' && <button type="button" className="btn btn-dark btn-sm" onClick={() => setStatus(o.id, 'served')}>Mark Served</button>}
+                {o.status === 'ready' && <button type="button" className="btn btn-dark btn-sm" onClick={() => setStatus(o.id, 'served')}>Mark Served &amp; Bill</button>}
+                {o.bill && (
+                  <Link href={`/app/bills/${o.bill.id}`} className="btn btn-outline btn-sm">
+                    🧾 {o.bill.billNo} →
+                  </Link>
+                )}
                 {(o.status === 'new' || o.status === 'preparing') && (
                   <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => setStatus(o.id, 'cancelled')}>Cancel</button>
                 )}

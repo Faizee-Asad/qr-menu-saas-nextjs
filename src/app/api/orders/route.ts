@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
 
   const orders = await prisma.order.findMany({
     where,
-    include: { items: true },
+    include: { items: true, bill: { select: { id: true, billNo: true, status: true, total: true } } },
     orderBy: { id: 'desc' },
     take: 100,
   });
@@ -57,6 +57,7 @@ export async function GET(req: NextRequest) {
       discount: Number(o.discount),
       tax: Number(o.tax),
       total: Number(o.total),
+      bill: o.bill ? { ...o.bill, total: Number(o.bill.total) } : null,
       items: o.items.map((it) => ({ ...it, unitPrice: Number(it.unitPrice), lineTotal: Number(it.lineTotal) })),
     })),
   });

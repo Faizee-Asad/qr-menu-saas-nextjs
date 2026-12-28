@@ -24,6 +24,9 @@ interface SettingsData {
   noindexEnabled: boolean;
   promoBanner: string;
   gstPercent: number;
+  autoBillEnabled: boolean;
+  gstNumber: string;
+  upiId: string;
   defaultLang: string;
 }
 
@@ -187,6 +190,20 @@ export function SettingsClient({ initial }: { initial: SettingsData }) {
             <input type="number" min={0} max={50} step="0.5" className="form-control" value={form.gstPercent} onChange={(e) => update('gstPercent', Number(e.target.value))} />
           </div>
         </div>
+        <div className="form-grid-2">
+          <div className="form-group">
+            <label>GSTIN Number (Printed on Bills)</label>
+            <input className="form-control" placeholder="e.g. 29ABCDE1234F1Z5" value={form.gstNumber} onChange={(e) => update('gstNumber', e.target.value)} />
+          </div>
+          <div className="form-group">
+            <label>UPI ID (for Scan-to-Pay QR on Bills)</label>
+            <input className="form-control" placeholder="e.g. bistro@okaxis" value={form.upiId} onChange={(e) => update('upiId', e.target.value)} />
+          </div>
+        </div>
+        <label className="toggle-row">
+          <input type="checkbox" checked={form.autoBillEnabled} onChange={(e) => update('autoBillEnabled', e.target.checked)} />
+          <span><strong>Auto-generate Bill when Order is Served</strong> — Instantly creates an itemized GST bill on /app/bills.</span>
+        </label>
         <div className="form-actions-bar">
           <button type="submit" className="btn btn-primary">Save Settings</button>
         </div>

@@ -39,6 +39,9 @@ export default async function SettingsPage() {
           noindexEnabled: r.noindexEnabled,
           promoBanner: r.promoBanner || '',
           gstPercent: Number(r.gstPercent),
+          autoBillEnabled: r.autoBillEnabled,
+          gstNumber: r.gstNumber || '',
+          upiId: r.upiId || '',
           defaultLang: r.defaultLang,
         }}
       />

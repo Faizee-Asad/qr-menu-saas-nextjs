@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { requireOwnerSession } from '@/lib/auth';
+import { generateBillForOrder, serializeBill } from '@/lib/billing';
 
 const schema = z.object({
   status: z.enum(['new', 'preparing', 'ready', 'served', 'cancelled']),
@@ -15,11 +16,25 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const parsed = schema.safeParse(await req.json());
   if (!parsed.success) return NextResponse.json({ ok: false, error: 'Invalid status.' }, { status: 422 });
 
-  const existing = await prisma.order.findFirst({ where: { id, restaurantId: user.restaurantId } });
+  const existing = await prisma.order.findFirst({
+    where: { id, restaurantId: user.restaurantId },
+    include: { restaurant: { select: { autoBillEnabled: true } } },
+  });
   if (!existing) return NextResponse.json({ ok: false, error: 'Order not found.' }, { status: 404 });
 
   const order = await prisma.order.update({ where: { id }, data: { status: parsed.data.status } });
-  return NextResponse.json({ ok: true, order });
+
+  let bill = null;
+  if (parsed.data.status === 'served' && existing.restaurant.autoBillEnabled) {
+    try {
+      const created = await generateBillForOrder(id, user.restaurantId);
+      bill = serializeBill(created);
+    } catch (err) {
+      console.error('Auto-bill generation failed:', err);
+    }
+  }
+
+  return NextResponse.json({ ok: true, order, bill });
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

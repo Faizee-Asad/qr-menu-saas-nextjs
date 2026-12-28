@@ -401,3 +401,28 @@
 .data-table th { font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-muted); }
 
 @media (min-width: 768px) { .plans-grid { grid-template-columns: repeat(2, 1fr); } }
+
+/* Printable Restaurant Receipt (A4 & 80mm Thermal) */
+.receipt-paper { margin: 0 auto; }
+.receipt-a4 { max-width: 680px; padding: 2rem; }
+.receipt-thermal { max-width: 310px; padding: 1.1rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; }
+.receipt-header { text-align: center; padding-bottom: 1rem; border-bottom: 1px dashed var(--color-border-strong); }
+.receipt-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.45rem; font-size: 0.82rem; padding: 0.75rem 0; border-bottom: 1px dashed var(--color-border-strong); }
+.receipt-items { display: flex; flex-direction: column; gap: 0.55rem; padding: 0.85rem 0; border-bottom: 1px dashed var(--color-border-strong); }
+.receipt-line { display: flex; justify-content: space-between; gap: 0.75rem; font-size: 0.9rem; }
+.receipt-totals { display: flex; flex-direction: column; gap: 0.35rem; padding-top: 0.85rem; font-size: 0.9rem; }
+.receipt-row { display: flex; justify-content: space-between; gap: 0.5rem; }
+.receipt-grand { font-size: 1.15rem; padding-top: 0.5rem; margin-top: 0.25rem; border-top: 2px solid var(--color-espresso); }
+
+@media print {
+  .dash-sidebar, .dash-topbar, .dash-announcement, .dash-mobile-pills, .mobile-bottom-nav, .no-print {
+    display: none !important;
+  }
+  .dash-main-wrap, .dash-content, .dash-content-inner {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+  body, .dash-body { background: #fff !important; }
+  .receipt-paper { border: none !important; box-shadow: none !important; }
+}
