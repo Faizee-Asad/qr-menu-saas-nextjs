@@ -4,6 +4,20 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
+interface OpenTab {
+  id: number;
+  sessionCode: string;
+  tableLabel: string;
+  roundsCount: number;
+  pendingRounds: number;
+  billRequested: boolean;
+  subtotal: number;
+  discount: number;
+  tax: number;
+  total: number;
+  mergedItems: Array<{ name: string; variantLabel: string | null; addonsText: string | null; qty: number; lineTotal: number }>;
+}
+
 interface BillRow {
   id: number;
   billNo: string;
@@ -26,6 +40,7 @@ interface UnbilledOrder {
 
 export function BillsClient({
   initialBills,
+  initialOpenTabs,
   unbilledOrders,
   currencySymbol,
   todayRevenue,
@@ -34,6 +49,7 @@ export function BillsClient({
   avgBill,
 }: {
   initialBills: BillRow[];
+  initialOpenTabs: OpenTab[];
   unbilledOrders: UnbilledOrder[];
   currencySymbol: string;
   todayRevenue: number;
@@ -43,6 +59,8 @@ export function BillsClient({
 }) {
   const router = useRouter();
   const [bills, setBills] = useState<BillRow[]>(initialBills);
+  const [openTabs, setOpenTabs] = useState<OpenTab[]>(initialOpenTabs);
+  const [expandedTab, setExpandedTab] = useState<number | null>(null);
   const [filter, setFilter] = useState<'all' | 'unpaid' | 'paid' | 'void'>('all');
   const [search, setSearch] = useState('');
   const [selectedOrderIds, setSelectedOrderIds] = useState<number[]>([]);
@@ -50,10 +68,23 @@ export function BillsClient({
   const [err, setErr] = useState('');
 
   const refresh = async () => {
-    const res = await fetch('/api/bills');
-    const data = await res.json();
-    if (data.ok) setBills(data.bills);
+    const [bRes, tRes] = await Promise.all([fetch('/api/bills'), fetch('/api/tabs')]);
+    const [bData, tData] = await Promise.all([bRes.json(), tRes.json()]);
+    if (bData.ok) setBills(bData.bills);
+    if (tData.ok) setOpenTabs(tData.tabs);
     router.refresh();
+  };
+
+  const closeTableTab = async (tab: OpenTab) => {
+    if (!confirm(`Close ${tab.tableLabel} (${tab.roundsCount} round(s)) and generate ONE final bill of ${currencySymbol}${tab.total}?`)) return;
+    setErr('');
+    const res = await fetch(`/api/tabs/${tab.id}/close`, { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) {
+      setErr(data.error || 'Could not close table tab.');
+      return;
+    }
+    router.push(`/app/bills/${data.bill.id}`);
   };
 
   const markPaid = async (id: number, paymentMethod: 'cash' | 'upi' | 'card') => {
@@ -119,8 +150,8 @@ export function BillsClient({
     <div className="settings-form">
       <div className="page-head-row">
         <div>
-          <h1 style={{ margin: 0, fontSize: '1.65rem' }}>Bills &amp; POS Invoices</h1>
-          <p className="muted-text">Bills auto-generate when orders are marked Served. Print A4/80mm receipts or collect UPI/Cash.</p>
+          <h1 style={{ margin: 0, fontSize: '1.65rem' }}>Bill Counter &amp; POS Invoices</h1>
+          <p className="muted-text">Close running dining table tabs into ONE consolidated GST bill when guests finish.</p>
         </div>
         <div className="head-actions">
           <a href="/api/bills/export" className="btn btn-outline btn-sm">Export CSV</a>
@@ -132,21 +163,72 @@ export function BillsClient({
       {msg && <div className="alert alert-success">{msg}</div>}
 
       <div className="dash-grid-stats">
+        <div className="stat-card"><span className="stat-label">Active Tables</span><strong className="stat-value" style={{ color: 'var(--color-accent-dark)' }}>{openTabs.length}</strong></div>
         <div className="stat-card"><span className="stat-label">Today&apos;s Revenue</span><strong className="stat-value" style={{ color: 'var(--color-primary)' }}>{currencySymbol}{todayRevenue.toLocaleString('en-IN')}</strong></div>
-        <div className="stat-card"><span className="stat-label">Paid Bills</span><strong className="stat-value">{paidCount}</strong></div>
         <div className="stat-card"><span className="stat-label">Unpaid Bills</span><strong className="stat-value">{unpaidCount}</strong></div>
         <div className="stat-card"><span className="stat-label">Avg Bill Value</span><strong className="stat-value">{currencySymbol}{Math.round(avgBill)}</strong></div>
+      </div>
+
+      {/* Active Dining Table Tabs (Bill Counter) */}
+      <div className="card">
+        <div className="card-head">
+          <div>
+            <h2>🍽️ Active Dining Tables (Ready to Bill)</h2>
+            <p className="muted-text">All order rounds for each table automatically merge into one clean receipt (e.g., 2× Chicken + 2× Chicken = 4× Chicken).</p>
+          </div>
+        </div>
+        {openTabs.length === 0 ? (
+          <p className="muted-text">No open dining tables right now. When dine-in guests place orders, their running tab appears here!</p>
+        ) : (
+          <div className="items-list">
+            {openTabs.map((t) => (
+              <div key={t.id} className="mini-card" style={{ borderColor: t.billRequested ? 'var(--color-primary)' : undefined }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1.15rem' }}>{t.tableLabel}</strong>
+                      <span className="soon-tag">{t.roundsCount} round{t.roundsCount > 1 ? 's' : ''}</span>
+                      {t.billRequested && <span className="status-pill status-new">Bill Requested!</span>}
+                    </div>
+                    <div className="muted-text" style={{ fontSize: '0.8rem' }}>
+                      {t.mergedItems.length} unique item(s) · {t.pendingRounds > 0 ? `${t.pendingRounds} round(s) in kitchen` : 'All served ✓'}
+                    </div>
+                  </div>
+                  <div className="row-actions">
+                    <strong style={{ fontSize: '1.1rem', color: 'var(--color-primary)' }}>{currencySymbol}{t.total}</strong>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setExpandedTab(expandedTab === t.id ? null : t.id)}>
+                      {expandedTab === t.id ? 'Hide Items' : 'Preview Items'}
+                    </button>
+                    <button type="button" className="btn btn-primary btn-sm" onClick={() => closeTableTab(t)}>
+                      🧾 Generate Final Bill &amp; Close
+                    </button>
+                  </div>
+                </div>
+                {expandedTab === t.id && (
+                  <div style={{ marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px dashed var(--color-border-strong)', display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.86rem' }}>
+                    {t.mergedItems.map((it, idx) => (
+                      <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
+                        <span><strong>{it.qty}×</strong> {it.name}{it.variantLabel ? ` (${it.variantLabel})` : ''}{it.addonsText ? ` + ${it.addonsText}` : ''}</span>
+                        <span>{currencySymbol}{it.lineTotal.toFixed(2)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {unbilledOrders.length > 0 && (
         <div className="card">
           <div className="card-head">
             <div>
-              <h2>Unbilled Orders — Combine Table Check</h2>
-              <p className="muted-text">Select one or more orders to generate a single combined bill manually.</p>
+              <h2>Unbilled Takeaway / Legacy Orders</h2>
+              <p className="muted-text">Manually combine any unlinked orders into one bill.</p>
             </div>
-            <button type="button" className="btn btn-primary btn-sm" disabled={selectedOrderIds.length === 0} onClick={combineSelected}>
-              Generate Bill ({selectedOrderIds.length})
+            <button type="button" className="btn btn-outline btn-sm" disabled={selectedOrderIds.length === 0} onClick={combineSelected}>
+              Combine ({selectedOrderIds.length})
             </button>
           </div>
           <div className="chips-wrap">
@@ -158,9 +240,7 @@ export function BillsClient({
                     type="checkbox"
                     checked={checked}
                     onChange={() =>
-                      setSelectedOrderIds((prev) =>
-                        checked ? prev.filter((id) => id !== o.id) : [...prev, o.id]
-                      )
+                      setSelectedOrderIds((prev) => checked ? prev.filter((id) => id !== o.id) : [...prev, o.id])
                     }
                   />
                   <span>#{o.orderNo} {o.tableLabel ? `· ${o.tableLabel}` : ''} ({currencySymbol}{o.total})</span>
@@ -184,7 +264,7 @@ export function BillsClient({
         </div>
 
         {filtered.length === 0 ? (
-          <p className="muted-text">No bills yet. Mark an order as &quot;Served&quot; on Live Orders to auto-generate one!</p>
+          <p className="muted-text">No final bills generated yet.</p>
         ) : (
           <div className="items-list">
             {filtered.map((b) => (

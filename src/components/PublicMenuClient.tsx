@@ -311,7 +311,11 @@ export function PublicMenuClient({
       setCart([]);
       setAppliedCoupon(null);
       setCartOpen(false);
-      showToast(`Order ${orderNo} placed successfully!`);
+      showToast(
+        orderMode === 'dine_in'
+          ? `Added to ${guestTable || 'your table'}'s running tab! Keep ordering — pay once when you finish.`
+          : `Order ${orderNo} placed successfully!`
+      );
     } catch {
       showToast('Could not submit order. Please try again.');
     } finally {

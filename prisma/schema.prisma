@@ -121,6 +121,11 @@ enum BillPaymentMethod {
   online
 }
 
+enum TableSessionStatus {
+  open
+  billed
+}
+
 model User {
   id              Int        @id @default(autoincrement())
   restaurantId    Int?       @map("restaurant_id")
@@ -197,6 +202,7 @@ model Restaurant {
   coupons         Coupon[]
   reviews         Review[]
   bills           Bill[]
+  tableSessions   TableSession[]
 
   @@index([ownerId])
   @@index([status])
@@ -475,6 +481,7 @@ model Order {
   orderNo         String      @map("order_no") @db.VarChar(32)
   restaurantId    Int         @map("restaurant_id")
   tableId         Int?        @map("table_id")
+  tableSessionId  Int?        @map("table_session_id")
   tableLabel      String?     @map("table_label") @db.VarChar(60)
   guestName       String?     @map("guest_name") @db.VarChar(100)
   guestPhone      String?     @map("guest_phone") @db.VarChar(30)
@@ -492,11 +499,13 @@ model Order {
   createdAt       DateTime    @default(now()) @map("created_at")
   updatedAt       DateTime    @updatedAt @map("updated_at")
 
-  restaurant Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  items      OrderItem[]
-  bill       Bill?
+  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  tableSession TableSession? @relation(fields: [tableSessionId], references: [id], onDelete: SetNull)
+  items        OrderItem[]
+  bill         Bill?
 
   @@index([restaurantId, status, createdAt])
+  @@index([tableSessionId])
   @@map("orders")
 }
 
@@ -572,6 +581,7 @@ model Bill {
   billNo        String             @unique @map("bill_no") @db.VarChar(40)
   restaurantId  Int                @map("restaurant_id")
   orderId       Int?               @unique @map("order_id")
+  tableSessionId Int?              @unique @map("table_session_id")
   tableLabel    String?            @map("table_label") @db.VarChar(60)
   guestName     String?            @map("guest_name") @db.VarChar(100)
   guestPhone    String?            @map("guest_phone") @db.VarChar(30)
@@ -589,9 +599,10 @@ model Bill {
   createdAt     DateTime           @default(now()) @map("created_at")
   updatedAt     DateTime           @updatedAt @map("updated_at")
 
-  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  order      Order?     @relation(fields: [orderId], references: [id], onDelete: SetNull)
-  items      BillItem[]
+  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  order        Order?        @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  tableSession TableSession? @relation(fields: [tableSessionId], references: [id], onDelete: SetNull)
+  items        BillItem[]
 
   @@index([restaurantId, status, createdAt])
   @@map("bills")
@@ -611,4 +622,22 @@ model BillItem {
 
   @@index([billId])
   @@map("bill_items")
+}
+
+model TableSession {
+  id           Int                @id @default(autoincrement())
+  sessionCode  String             @unique @map("session_code") @db.VarChar(40)
+  restaurantId Int                @map("restaurant_id")
+  tableId      Int?               @map("table_id")
+  tableLabel   String             @map("table_label") @db.VarChar(60)
+  status       TableSessionStatus @default(open)
+  openedAt     DateTime           @default(now()) @map("opened_at")
+  closedAt     DateTime?          @map("closed_at")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  orders     Order[]
+  bill       Bill?
+
+  @@index([restaurantId, status])
+  @@map("table_sessions")
 }

@@ -24,8 +24,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const order = await prisma.order.update({ where: { id }, data: { status: parsed.data.status } });
 
+  // Dine-in orders stay on their open TableSession tab until the guests finish at the bill counter!
+  // Only auto-generate a single-order bill immediately for Takeaway / Delivery.
   let bill = null;
-  if (parsed.data.status === 'served' && existing.restaurant.autoBillEnabled) {
+  if (parsed.data.status === 'served' && existing.mode !== 'dine_in' && existing.restaurant.autoBillEnabled) {
     try {
       const created = await generateBillForOrder(id, user.restaurantId);
       bill = serializeBill(created);

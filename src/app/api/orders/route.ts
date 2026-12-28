@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { requireOwnerSession } from '@/lib/auth';
 import { checkRateLimit, getClientIp } from '@/lib/utils';
+import { findOrCreateOpenTableSession } from '@/lib/billing';
 
 const orderSchema = z.object({
   restaurantId: z.number().int().nonnegative(),
@@ -44,7 +45,11 @@ export async function GET(req: NextRequest) {
 
   const orders = await prisma.order.findMany({
     where,
-    include: { items: true, bill: { select: { id: true, billNo: true, status: true, total: true } } },
+    include: {
+      items: true,
+      bill: { select: { id: true, billNo: true, status: true, total: true } },
+      tableSession: { select: { id: true, sessionCode: true, tableLabel: true, status: true } },
+    },
     orderBy: { id: 'desc' },
     take: 100,
   });
@@ -112,12 +117,26 @@ export async function POST(req: NextRequest) {
     const total = Math.round((taxable + tax) * 100) / 100;
     const orderNo = `ORD-${Date.now().toString().slice(-5)}${Math.floor(10 + Math.random() * 89)}`;
 
+    // Dine-in orders stay attached to ONE open TableSession until the guests finish at the counter
+    let tableSessionId: number | null = null;
+    let sessionCode: string | null = null;
+    if (d.mode === 'dine_in') {
+      const session = await findOrCreateOpenTableSession({
+        restaurantId: restaurant.id,
+        tableId: d.tableId ?? null,
+        tableLabel: d.tableLabel || 'Walk-in',
+      });
+      tableSessionId = session.id;
+      sessionCode = session.sessionCode;
+    }
+
     const order = await prisma.order.create({
       data: {
         orderNo,
         restaurantId: restaurant.id,
         tableId: d.tableId ?? null,
-        tableLabel: d.tableLabel || null,
+        tableSessionId,
+        tableLabel: d.tableLabel || (d.mode === 'dine_in' ? 'Walk-in' : null),
         guestName: d.guestName || null,
         guestPhone: d.guestPhone || null,
         guestAddress: d.guestAddress || null,
@@ -146,7 +165,14 @@ export async function POST(req: NextRequest) {
       include: { items: true },
     });
 
-    return NextResponse.json({ ok: true, orderNo: order.orderNo, id: order.id }, { status: 201 });
+    return NextResponse.json({
+      ok: true,
+      orderNo: order.orderNo,
+      id: order.id,
+      tableSessionId,
+      sessionCode,
+      runningTab: d.mode === 'dine_in',
+    }, { status: 201 });
   } catch (err) {
     console.error('Order create error:', err);
     return NextResponse.json({ ok: false, error: 'Unable to save order.' }, { status: 500 });
