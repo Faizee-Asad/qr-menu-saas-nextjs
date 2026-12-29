@@ -18,9 +18,21 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const existing = await prisma.order.findFirst({
     where: { id, restaurantId: user.restaurantId },
-    include: { restaurant: { select: { autoBillEnabled: true } } },
+    include: {
+      restaurant: { select: { autoBillEnabled: true } },
+      bill: { select: { status: true, billNo: true } },
+      tableSession: { select: { status: true, bill: { select: { status: true, billNo: true } } } },
+    },
   });
   if (!existing) return NextResponse.json({ ok: false, error: 'Order not found.' }, { status: 404 });
+
+  const linkedBill = existing.bill ?? existing.tableSession?.bill ?? null;
+  if (linkedBill?.status === 'paid' || existing.tableSession?.status === 'billed') {
+    return NextResponse.json(
+      { ok: false, error: 'This order is already billed/paid and cannot change status.' },
+      { status: 400 }
+    );
+  }
 
   const order = await prisma.order.update({ where: { id }, data: { status: parsed.data.status } });
 

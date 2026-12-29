@@ -15,9 +15,17 @@ export default async function OrdersPage() {
     prisma.order.findMany({
       where: { restaurantId: rid },
       include: {
-        items: true,
+        items: { orderBy: { id: 'asc' } },
         bill: { select: { id: true, billNo: true, status: true, total: true } },
-        tableSession: { select: { id: true, sessionCode: true, tableLabel: true, status: true } },
+        tableSession: {
+          select: {
+            id: true,
+            sessionCode: true,
+            tableLabel: true,
+            status: true,
+            bill: { select: { id: true, billNo: true, status: true, total: true } },
+          },
+        },
       },
       orderBy: { id: 'desc' },
       take: 100,
@@ -65,6 +73,14 @@ export default async function OrdersPage() {
         total: Number(o.total),
         createdAt: o.createdAt.toISOString(),
         bill: o.bill ? { ...o.bill, total: Number(o.bill.total) } : null,
+        tableSession: o.tableSession
+          ? {
+              ...o.tableSession,
+              bill: o.tableSession.bill
+                ? { ...o.tableSession.bill, total: Number(o.tableSession.bill.total) }
+                : null,
+            }
+          : null,
         items: o.items.map((it) => ({ ...it, lineTotal: Number(it.lineTotal) })),
       }))}
     />

@@ -29,22 +29,40 @@ export async function PATCH(
     where: { id: orderId, restaurantId: user.restaurantId },
     include: {
       items: true,
-      tableSession: { select: { status: true } },
-      bill: { select: { id: true, billNo: true } },
+      tableSession: { select: { status: true, bill: { select: { id: true, billNo: true, status: true } } } },
+      bill: { select: { id: true, billNo: true, status: true } },
       restaurant: { select: { gstPercent: true } },
     },
   });
   if (!order) return NextResponse.json({ ok: false, error: 'Order not found.' }, { status: 404 });
 
+  // Strict step-by-step locking:
+  // 1. Cancelled orders cannot be edited
+  if (order.status === 'cancelled') {
+    return NextResponse.json({ ok: false, error: 'Cancelled orders cannot be modified.' }, { status: 400 });
+  }
+  // 2. Any linked bill (direct or via tableSession) locks the order
+  const linkedBill = order.bill ?? order.tableSession?.bill ?? null;
+  if (linkedBill) {
+    const msg =
+      linkedBill.status === 'paid'
+        ? `Bill ${linkedBill.billNo} is already PAID and permanently locked.`
+        : linkedBill.status === 'void'
+          ? `Bill ${linkedBill.billNo} is voided and locked.`
+          : `Bill ${linkedBill.billNo} is already generated. Please adjust quantity on that bill instead.`;
+    return NextResponse.json({ ok: false, error: msg }, { status: 400 });
+  }
+  // 3. Closed table tab locks all its rounds
   if (order.tableSession?.status === 'billed') {
     return NextResponse.json(
-      { ok: false, error: 'This table tab is already billed. Please adjust quantity on the unpaid bill instead.' },
+      { ok: false, error: 'This table tab is already billed and locked.' },
       { status: 400 }
     );
   }
-  if (order.bill) {
+  // 4. Completed standalone order (served with no open table tab) cannot be edited retroactively
+  if (order.status === 'served' && order.tableSession?.status !== 'open') {
     return NextResponse.json(
-      { ok: false, error: `Already billed (${order.bill.billNo}). Please adjust quantity on that bill.` },
+      { ok: false, error: 'Completed orders without an open table tab are locked.' },
       { status: 400 }
     );
   }

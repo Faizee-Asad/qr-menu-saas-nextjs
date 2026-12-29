@@ -46,9 +46,17 @@ export async function GET(req: NextRequest) {
   const orders = await prisma.order.findMany({
     where,
     include: {
-      items: true,
+      items: { orderBy: { id: 'asc' } },
       bill: { select: { id: true, billNo: true, status: true, total: true } },
-      tableSession: { select: { id: true, sessionCode: true, tableLabel: true, status: true } },
+      tableSession: {
+        select: {
+          id: true,
+          sessionCode: true,
+          tableLabel: true,
+          status: true,
+          bill: { select: { id: true, billNo: true, status: true, total: true } },
+        },
+      },
     },
     orderBy: { id: 'desc' },
     take: 100,

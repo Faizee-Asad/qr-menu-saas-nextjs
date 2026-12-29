@@ -40,7 +40,13 @@ interface OrderRow {
   createdAt: string;
   items: OrderItemRow[];
   bill?: { id: number; billNo: string; status: string; total: number } | null;
-  tableSession?: { id: number; sessionCode: string; tableLabel: string; status: string } | null;
+  tableSession?: {
+    id: number;
+    sessionCode: string;
+    tableLabel: string;
+    status: string;
+    bill?: { id: number; billNo: string; status: string; total: number } | null;
+  } | null;
 }
 
 export function OrdersClient({
@@ -223,7 +229,13 @@ export function OrdersClient({
 
               <div className="order-lines">
                 {o.items.map((it) => {
-                  const canAdjust = o.status !== 'cancelled' && !o.bill && o.tableSession?.status !== 'billed';
+                  const linkedBill = o.bill ?? o.tableSession?.bill ?? null;
+                  const isLocked =
+                    o.status === 'cancelled' ||
+                    Boolean(linkedBill) ||
+                    o.tableSession?.status === 'billed' ||
+                    (o.status === 'served' && o.tableSession?.status !== 'open');
+                  const canAdjust = !isLocked;
                   return (
                     <div key={it.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', opacity: it.qty === 0 ? 0.5 : 1 }}>
                       <div style={{ minWidth: 0, flex: 1 }}>
@@ -258,19 +270,32 @@ export function OrdersClient({
               </div>
 
               <div className="row-actions">
-                {o.status === 'new' && <button type="button" className="btn btn-accent btn-sm" onClick={() => setStatus(o.id, 'preparing')}>Start Preparing</button>}
-                {o.status === 'preparing' && <button type="button" className="btn btn-primary btn-sm" onClick={() => setStatus(o.id, 'ready')}>Mark Ready</button>}
-                {o.status === 'ready' && (
-                  <button type="button" className="btn btn-dark btn-sm" onClick={() => setStatus(o.id, 'served')}>
-                    {o.mode === 'dine_in' ? 'Mark Served' : 'Mark Served & Bill'}
-                  </button>
-                )}
-                {o.bill && (
-                  <Link href={`/app/bills/${o.bill.id}`} className="btn btn-outline btn-sm">🧾 {o.bill.billNo} →</Link>
-                )}
-                {(o.status === 'new' || o.status === 'preparing') && (
-                  <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => setStatus(o.id, 'cancelled')}>Cancel</button>
-                )}
+                {(() => {
+                  const linkedBill = o.bill ?? o.tableSession?.bill ?? null;
+                  const isClosed = Boolean(linkedBill) || o.tableSession?.status === 'billed';
+                  return (
+                    <>
+                      {!isClosed && o.status === 'new' && <button type="button" className="btn btn-accent btn-sm" onClick={() => setStatus(o.id, 'preparing')}>Start Preparing</button>}
+                      {!isClosed && o.status === 'preparing' && <button type="button" className="btn btn-primary btn-sm" onClick={() => setStatus(o.id, 'ready')}>Mark Ready</button>}
+                      {!isClosed && o.status === 'ready' && (
+                        <button type="button" className="btn btn-dark btn-sm" onClick={() => setStatus(o.id, 'served')}>
+                          {o.mode === 'dine_in' ? 'Mark Served' : 'Mark Served & Bill'}
+                        </button>
+                      )}
+                      {linkedBill && (
+                        <Link href={`/app/bills/${linkedBill.id}`} className="btn btn-outline btn-sm">
+                          {linkedBill.status === 'paid' ? '🔒' : '🧾'} {linkedBill.billNo} ({linkedBill.status}) →
+                        </Link>
+                      )}
+                      {!linkedBill && isClosed && (
+                        <span className="soon-tag">🔒 Billed &amp; Locked</span>
+                      )}
+                      {!isClosed && (o.status === 'new' || o.status === 'preparing') && (
+                        <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => setStatus(o.id, 'cancelled')}>Cancel</button>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
             </div>
           ))}
