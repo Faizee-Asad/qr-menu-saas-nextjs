@@ -33,6 +33,7 @@ export function mergeOrderItems(items: Array<{
 }>): MergeableItem[] {
   const map = new Map<string, MergeableItem>();
   for (const it of items) {
+    if (it.qty <= 0) continue; // Skip fully returned items on the final merged bill
     const unitPrice = Number(it.unitPrice);
     const key = `${it.name.trim().toLowerCase()}|${(it.variantLabel || '').trim().toLowerCase()}|${(it.addonsText || '').trim().toLowerCase()}|${unitPrice.toFixed(2)}`;
     const existing = map.get(key);

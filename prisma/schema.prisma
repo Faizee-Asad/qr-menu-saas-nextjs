@@ -525,6 +525,8 @@ model OrderItem {
   addonsText   String? @map("addons_text") @db.Text
   unitPrice    Decimal @map("unit_price") @db.Decimal(10, 2)
   qty          Int     @default(1)
+  returnedQty  Int     @default(0) @map("returned_qty")
+  returnReason String? @map("return_reason") @db.VarChar(120)
   lineTotal    Decimal @map("line_total") @db.Decimal(10, 2)
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
@@ -623,6 +625,8 @@ model BillItem {
   addonsText   String? @map("addons_text") @db.Text
   unitPrice    Decimal @map("unit_price") @db.Decimal(10, 2)
   qty          Int     @default(1)
+  returnedQty  Int     @default(0) @map("returned_qty")
+  returnReason String? @map("return_reason") @db.VarChar(120)
   lineTotal    Decimal @map("line_total") @db.Decimal(10, 2)
 
   bill Bill @relation(fields: [billId], references: [id], onDelete: Cascade)

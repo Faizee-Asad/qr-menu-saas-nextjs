@@ -20,6 +20,8 @@ interface OrderItemRow {
   variantLabel: string | null;
   addonsText: string | null;
   qty: number;
+  returnedQty?: number;
+  returnReason?: string | null;
   lineTotal: number;
 }
 interface OrderRow {
@@ -54,8 +56,30 @@ export function OrdersClient({
   const [orders, setOrders] = useState<OrderRow[]>(initialOrders);
   const [tabs, setTabs] = useState<TabSummary[]>(initialTabs);
   const [filter, setFilter] = useState('all');
+  const [reason, setReason] = useState('Unopened Return');
   const [notice, setNotice] = useState('');
   const [err, setErr] = useState('');
+
+  const adjustOrderItem = async (orderId: number, item: OrderItemRow, newQty: number) => {
+    setErr('');
+    setNotice('');
+    const res = await fetch(`/api/orders/${orderId}/items/${item.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ qty: Math.max(0, newQty), ...(newQty < item.qty ? { reason } : {}) }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setErr(data.error || 'Could not adjust item quantity.');
+      return;
+    }
+    setNotice(
+      newQty < item.qty
+        ? `Returned ${item.qty - newQty}× ${item.name} (${reason}). Order & tab total updated!`
+        : `Updated ${item.name} qty to ${newQty}.`
+    );
+    await refresh();
+  };
 
   const refresh = async () => {
     const [oRes, tRes] = await Promise.all([fetch('/api/orders'), fetch('/api/tabs')]);
@@ -145,12 +169,24 @@ export function OrdersClient({
         </div>
       )}
 
-      <div className="range-pills">
-        {['all', 'new', 'preparing', 'ready', 'served', 'cancelled'].map((s) => (
-          <button key={s} type="button" className={`btn btn-sm ${filter === s ? 'btn-primary' : 'btn-outline'}`} onClick={() => setFilter(s)}>
-            {s === 'all' ? 'All' : s.charAt(0).toUpperCase() + s.slice(1)}
-          </button>
-        ))}
+      <div className="page-head-row" style={{ marginBottom: 0 }}>
+        <div className="range-pills">
+          {['all', 'new', 'preparing', 'ready', 'served', 'cancelled'].map((s) => (
+            <button key={s} type="button" className={`btn btn-sm ${filter === s ? 'btn-primary' : 'btn-outline'}`} onClick={() => setFilter(s)}>
+              {s === 'all' ? 'All' : s.charAt(0).toUpperCase() + s.slice(1)}
+            </button>
+          ))}
+        </div>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.82rem', fontWeight: 700 }}>
+          Return reason:
+          <select className="form-control" style={{ minHeight: 34, width: 'auto' }} value={reason} onChange={(e) => setReason(e.target.value)}>
+            <option value="Unopened Return">Unopened Return</option>
+            <option value="Guest Cancelled">Guest Cancelled</option>
+            <option value="Wrong Item">Wrong Item</option>
+            <option value="Out of Stock">Out of Stock</option>
+            <option value="Complimentary">Complimentary</option>
+          </select>
+        </label>
       </div>
 
       {visible.length === 0 ? (
@@ -186,12 +222,32 @@ export function OrdersClient({
               )}
 
               <div className="order-lines">
-                {o.items.map((it) => (
-                  <div key={it.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
-                    <span><strong>{it.qty}×</strong> {it.name}{it.variantLabel ? ` (${it.variantLabel})` : ''}{it.addonsText ? ` + ${it.addonsText}` : ''}</span>
-                    <span>{currencySymbol}{it.lineTotal}</span>
-                  </div>
-                ))}
+                {o.items.map((it) => {
+                  const canAdjust = o.status !== 'cancelled' && !o.bill && o.tableSession?.status !== 'billed';
+                  return (
+                    <div key={it.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', opacity: it.qty === 0 ? 0.5 : 1 }}>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <span style={{ textDecoration: it.qty === 0 ? 'line-through' : 'none' }}>
+                          <strong>{it.qty}×</strong> {it.name}{it.variantLabel ? ` (${it.variantLabel})` : ''}{it.addonsText ? ` + ${it.addonsText}` : ''}
+                        </span>
+                        {(it.returnedQty ?? 0) > 0 && (
+                          <div style={{ fontSize: '0.72rem', color: 'var(--color-primary)', fontWeight: 700 }}>
+                            ↩ {it.returnedQty} returned{it.returnReason ? ` (${it.returnReason})` : ''}
+                          </div>
+                        )}
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
+                        {canAdjust && (
+                          <div className="qty-stepper" style={{ height: 28 }}>
+                            <button type="button" title="Return 1" className="qty-btn" style={{ width: 24, height: 26, fontSize: '0.9rem' }} disabled={it.qty <= 0} onClick={() => adjustOrderItem(o.id, it, it.qty - 1)}>−</button>
+                            <button type="button" title="Add 1" className="qty-btn" style={{ width: 24, height: 26, fontSize: '0.9rem' }} onClick={() => adjustOrderItem(o.id, it, it.qty + 1)}>+</button>
+                          </div>
+                        )}
+                        <span style={{ whiteSpace: 'nowrap' }}>{currencySymbol}{it.lineTotal}</span>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
 
               {o.note && <div style={{ fontSize: '0.8rem', background: 'var(--color-accent-soft)', padding: '0.45rem 0.65rem', borderRadius: 8 }}>Note: {o.note}</div>}
