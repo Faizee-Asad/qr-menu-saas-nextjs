@@ -22,6 +22,7 @@ const NAV_ITEMS = [
   { href: '/app', label: 'Overview', icon: '📊' },
   { href: '/app/orders', label: 'Live Orders', icon: '🍳', badgeKey: 'orders' as const },
   { href: '/app/bills', label: 'Bills & POS', icon: '🧾', badgeKey: 'bills' as const },
+  { href: '/app/sales', label: 'Sales Report', icon: '💰' },
   { href: '/app/alerts', label: 'Table Alerts', icon: '🔔', badgeKey: 'alerts' as const },
   { href: '/app/categories', label: 'Categories', icon: '📁' },
   { href: '/app/items', label: 'Menu Items', icon: '🍽️' },
